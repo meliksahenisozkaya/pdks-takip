@@ -724,11 +724,11 @@ function reportPage(p, mon, rep) {
     if (n) {
       const parts = [];
       if (c.late) parts.push(dur(c.late) + ' geç');
-      if (n < 8 && n > 1 && d < todayStr()) parts.push('Eksik okutma (' + n + '/8)');
+      if (n < 8 && n > 1 && d < todayStr()) parts.push('Eksik ' + n + '/8');
       if (n === 1 && d < todayStr()) parts.push('Çıkış yok');
-      if (sl.extra) parts.push('+' + sl.extra + ' fazla okutma');
-      if (!c.isWork) parts.push('Tatil günü');
-      if (c.inside) parts.push('İçeride (gün sürüyor)');
+      if (sl.extra) parts.push('+' + sl.extra + ' fazla');
+      if (!c.isWork) parts.push('Tatil');
+      if (c.inside) parts.push('İçeride');
       st = parts.join(', ') || 'Tam';
     }
     return `<tr class="${cls}"><td>${trDate(d).slice(0, 5)}</td><td>${DAYS[c.dow]}</td>${sl.s.map(x => `<td class="t">${x ? hm(x) : ''}</td>`).join('')}<td class="t">${sl.brk ? durHM(sl.brk) : ''}</td><td class="t b">${sl.net ? durHM(sl.net) : ''}</td><td class="st">${st}</td></tr>`;
@@ -749,7 +749,7 @@ function reportPage(p, mon, rep) {
   <div class="tw"><table class="days"><thead><tr><th>Tarih</th><th>Gün</th>${SLOTS.map(x => `<th>${x}</th>`).join('')}<th>Mola</th><th>Net<br>çalışma</th><th>Açıklama</th></tr></thead><tbody>${trs}</tbody></table></div>
   <div class="foot">
     <div>${sum.absent.length ? '<b>Gelmediği günler:</b> ' + sum.absent.map(d => trDate(d).slice(0, 5)).join(', ') : '<b>Gelmediği gün yok.</b>'}${sum.holidayWork ? ' &nbsp;·&nbsp; <b>Tatil günü çalışma:</b> ' + sum.holidayWork + ' gün' : ''}${sum.missing ? ' &nbsp;·&nbsp; <b>Eksik okutmalı gün:</b> ' + sum.missing : ''}</div>
-    <div class="note">Okutma sırası: 1 mesai girişi · 2–3 çay molası · 4–5 öğle arası · 6–7 çay molası · son okutma mesai çıkışı. Net çalışma = çıkış − giriş − molalar.</div>
+    <div class="note">Okutma sırası: 1 mesai girişi · 2–3 çay molası · 4–5 öğle arası · 6–7 çay molası · son okutma mesai çıkışı. Net çalışma = çıkış − giriş − molalar. "Eksik 2/8": o gün 8 okutmadan 2'si yapılmış.</div>
     <div class="decl">Yukarıda yer alan ${MONTHS[mon.mo - 1]} ${mon.y} ayına ait giriş-çıkış saatlerimin ve devam bilgilerimin doğru olduğunu beyan ederim.</div>
     <div class="sign">${[['PERSONEL', esc(p.name || ''), 'Yukarıdaki notu kendi el yazımla yazdım; imzam nota aittir.'], ['YETKİLİ', '', 'Yukarıdaki notu kendi el yazımla yazdım; imzam nota aittir.']].map(([t, n, dec]) => `<div>
       <div class="sh"><b>${t}</b><span>Tarih: ....../....../${mon.y}</span></div>
@@ -766,14 +766,14 @@ function summaryPage(mon, reps) {
   ${reps.map(({ p, rep: { sum } }) => `<tr><td>${p.id}</td><td style="text-align:left"><b>${esc(p.name || '')}</b></td><td>${sum.workDays}</td><td>${sum.came}</td><td>${sum.absent.length}</td><td>%${sum.rate}</td><td>${durHM(sum.net)}</td><td>${sum.lateN}</td></tr>`).join('')}
   </tbody></table></section>`;
 }
-const REPORT_CSS = `@page{size:A4 portrait;margin:8mm 8mm}*{box-sizing:border-box}body{margin:0;font:9.2pt/1.2 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
+const REPORT_CSS = `@page{size:A4 portrait;margin:8mm 8mm 8mm 22mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:9.2pt/1.2 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
 .bar{position:sticky;top:0;background:#0e1628;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:2}.bar button{background:#ff9a3c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}.bar span{opacity:.8}
-.page{width:194mm;min-height:279mm;margin:10px auto;background:#fff;padding:7mm;box-shadow:0 2px 10px rgba(0,0,0,.15);page-break-after:always;break-after:page}
+.page{width:194mm;min-height:279mm;margin:10px auto;background:#fff;padding:7mm 7mm 7mm 21mm;width:210mm;box-shadow:0 2px 10px rgba(0,0,0,.15);page-break-after:always;break-after:page}
 header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #ff9a3c;padding-bottom:6px;margin-bottom:8px}.co{font-weight:700;color:#555;font-size:9pt}.hl{display:flex;align-items:center;gap:4mm}.logo{height:14mm;display:block;border-right:1px solid #ddd;padding-right:4mm}h1{font-size:13.5pt!important}h1{margin:2px 0 0;font-size:15pt}.mon{font-size:11pt;color:#c25e00;font-weight:700}
 .who{text-align:right;display:flex;flex-direction:column}.who b{font-size:13pt}.who span{color:#444}
 .boxes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:6px}.boxes div{border:1px solid #ccd;border-radius:5px;padding:3px 4px;text-align:center}.boxes b{display:block;font-size:12.5pt}.boxes span{font-size:7.2pt;color:#555}.boxes .r b{color:#c0262d}
-table{width:100%;border-collapse:collapse}th{background:#0e1628;color:#fff;font-weight:600;font-size:7.8pt;padding:3px 2px;border:1px solid #0e1628;line-height:1.15}td{border:1px solid #c9ced8;padding:0 3px;text-align:center;white-space:nowrap}td.t{font-variant-numeric:tabular-nums}td.b{font-weight:700}td.st{text-align:left;white-space:normal;font-size:7.8pt;color:#333}
-tr.abs td{background:#fde4e4}tr.abs td.st{color:#b00;font-weight:700}tr.hol td{background:#f1f3f6;color:#777}tbody tr:nth-child(even):not(.abs):not(.hol) td{background:#fafbfc}
+table{width:100%;border-collapse:collapse}th{background:#0e1628;color:#fff;font-weight:600;font-size:7.4pt;padding:3px 2px;border:1px solid #0e1628;line-height:1.15}td{border:1px solid #c9ced8;padding:0 3px;text-align:center;white-space:nowrap}td.t{font-variant-numeric:tabular-nums}td.b{font-weight:700}td.st{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36mm;font-size:7.6pt;color:#333}
+tr.abs td{background:#fde4e4}tr.abs td.st{color:#b00;font-weight:700}tr.hol td{background:#9aa3b2!important;color:#fff;font-weight:600}tr.hol td.st{color:#fff}tbody tr:nth-child(even):not(.abs):not(.hol) td{background:#fafbfc}
 .foot{margin-top:5px;font-size:8pt;break-inside:avoid}.note{color:#666;font-size:7.2pt;margin-top:4px}.decl{margin-top:5px;font-size:8.4pt;font-style:italic}.sign{display:flex;justify-content:space-between;margin-top:5px;gap:10px}.sign>div{flex:1;border:1px solid #9aa;border-radius:5px;padding:4px 8px;display:flex;flex-direction:column;gap:3px;font-size:8.4pt}.sign b{font-size:9pt}.sign .sh{display:flex;justify-content:space-between}.notebox{border:1px dashed #9aa;border-bottom:0;border-radius:4px 4px 0 0;padding:2px 5px 0;margin-top:2px}.notebox .nl{font-size:6.8pt;color:#666}.notebox i{display:block;height:4.6mm;border-bottom:1px dotted #999}.sg{display:flex;align-items:flex-end;gap:6px;border:1px dashed #9aa;border-top:0;border-radius:0 0 4px 4px;padding:0 5px 3px;margin-top:-3px}.sg .dec{flex:1;font-size:6.6pt;color:#555;font-style:italic}.sg .line{flex:0 0 40%;margin-top:7mm;border-top:1px solid #555;padding-top:1px;text-align:center;color:#555}.printed{margin-top:3px;text-align:right;color:#888;font-size:7pt}
 table.sum td,table.sum th{font-size:9pt;padding:5px}
 .page.p{display:flex;flex-direction:column;height:279mm}.tw{flex:1;display:flex;min-height:0}.tw table{height:100%}@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}.page.p{height:280mm;overflow:hidden}}`;
