@@ -828,3 +828,17 @@ $('#pushNames').onclick = async () => {
     if (r && r.ok) toast(`${r.data.ok} isim cihaza yazıldı${r.data.fail ? ', ' + r.data.fail + ' tanesi yazılamadı' : ''} ✓`, r.data.fail ? 'bad' : 'ok', 7000);
   } catch (e) { toast(e.message, 'bad'); }
 };
+
+/* ========= Köprü paketi indirme ========= */
+$('#dlBridge').onclick = async () => {
+  const b = $('#dlBridge'); b.disabled = true; toast('Paket hazırlanıyor…', '', 20000);
+  try {
+    const r = await fetch('/api/kopru', { headers: { 'x-pdks-token': TOKEN } });
+    if (!r.ok) { let j = {}; try { j = await r.json(); } catch { } throw new Error(j.error || 'İndirilemedi (' + r.status + ')'); }
+    const blob = await r.blob();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'PDKS-Kopru.zip'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('İndirildi ✓ Zip\'i çıkarıp kur.bat\'a çift tıklayın.', 'ok', 8000);
+  } catch (e) { toast(e.message, 'bad', 6000); }
+  b.disabled = false;
+};
