@@ -1,0 +1,71 @@
+// Panelden yapılan değişiklikler: ayarlar, personel, manuel hareket ekle/sil, cihaza komut
+const L = require('./_lib');
+
+const CMD_TYPES = { sync: 'Kayıtları çek', time: 'Cihaz saatini ayarla', users: 'Cihazdaki kişileri getir', test: 'Bağlantı testi', clear: 'Cihaz hafızasını temizle', reimport: 'Eski impro kayıtlarını tekrar aktar' };
+
+module.exports = L.wrap(async (req, res) => {
+  if (req.method !== 'POST') return L.send(res, 405, { error: 'POST gerekli' });
+  const a = await L.auth(req);
+  if (!a.ok) return L.send(res, 401, { error: 'login' });
+  const b = L.body(req);
+
+  switch (b.op) {
+    case 'settings': {
+      const s = b.settings || {};
+      const clean = {
+        companyName: String(s.companyName || '').slice(0, 100),
+        syncMinutes: Math.max(1, Math.min(120, Number(s.syncMinutes) || 5)),
+        rules: s.rules || {},
+      };
+      await L.setJson('settings', clean);
+      return L.send(res, 200, { ok: true });
+    }
+    case 'personnel': {
+      if (!Array.isArray(b.personnel)) return L.send(res, 400, { error: 'liste bekleniyor' });
+      await L.setJson('personnel', b.personnel.slice(0, 5000));
+      return L.send(res, 200, { ok: true });
+    }
+    case 'addLog': {
+      const u = parseInt(b.u, 10), t = String(b.t || '');
+      if (!(u > 0) || !L.T_RE.test(t)) return L.send(res, 400, { error: 'Personel ve tarih/saat gerekli.' });
+      const key = L.monthKey(t), f = u + '|' + t;
+      const ex = await L.redis('HGET', key, f);
+      if (ex) {
+        const v = JSON.parse(ex);
+        if (!v.d) return L.send(res, 400, { error: 'Bu saatte zaten kayıt var.' });
+        v.d = 0; v.n = String(b.n || ''); await L.redis('HSET', key, f, JSON.stringify(v));
+      } else {
+        await L.redis('HSET', key, f, JSON.stringify({ s: 'M', n: String(b.n || '').slice(0, 200) }));
+      }
+      return L.send(res, 200, { ok: true });
+    }
+    case 'deleteLog': {
+      const u = parseInt(b.u, 10), t = String(b.t || '');
+      if (!(u > 0) || !L.T_RE.test(t)) return L.send(res, 400, { error: 'hatalı kayıt' });
+      const key = L.monthKey(t), f = u + '|' + t;
+      const ex = await L.redis('HGET', key, f);
+      if (!ex) return L.send(res, 404, { error: 'Kayıt bulunamadı.' });
+      const v = JSON.parse(ex);
+      if (v.s === 'M') await L.redis('HDEL', key, f);
+      else { v.d = 1; await L.redis('HSET', key, f, JSON.stringify(v)); } // cihazdan tekrar gelirse geri dönmesin
+      return L.send(res, 200, { ok: true });
+    }
+    case 'command': {
+      if (!CMD_TYPES[b.type]) return L.send(res, 400, { error: 'bilinmeyen komut' });
+      const cmd = { id: L.rnd(6), type: b.type, at: new Date().toISOString() };
+      await L.redis('RPUSH', L.P + 'cmd', JSON.stringify(cmd));
+      return L.send(res, 200, { ok: true, id: cmd.id });
+    }
+    case 'result': {
+      const id = String(b.id || '');
+      const v = await L.redis('HGET', L.P + 'cmdres', id);
+      return L.send(res, 200, { done: !!v, result: v ? JSON.parse(v) : null });
+    }
+    case 'newBridgeKey': {
+      const k = L.rnd(20);
+      await L.redis('SET', L.P + 'bridgekey', k);
+      return L.send(res, 200, { bridgeKey: k });
+    }
+  }
+  L.send(res, 400, { error: 'bilinmeyen işlem' });
+});
