@@ -21,17 +21,17 @@ module.exports = L.wrap(async (req, res) => {
   }
 
   if (b.op === 'poll') {
-    const status = b.status || {};
-    status.seen = new Date().toISOString();
-    const r = await L.pipeline([
-      ['SET', L.P + 'bridge', JSON.stringify(status)],
-      ['LRANGE', L.P + 'cmd', '0', '-1'],
-      ['DEL', L.P + 'cmd'],
-      ['GET', L.P + 'settings'],
-    ]);
-    let syncMinutes = 5;
-    try { syncMinutes = JSON.parse(r[3] || '{}').syncMinutes || 5; } catch {}
-    const commands = (r[1] || []).map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean);
+    // Az komut: durum sadece arada bir gelir; komut kuyruğu tek LPOP ile alınır
+    const cmds = [['LPOP', L.P + 'cmd', '20']];
+    if (b.status) {
+      const status = b.status; status.seen = new Date().toISOString();
+      cmds.push(['SET', L.P + 'bridge', JSON.stringify(status)], ['GET', L.P + 'settings']);
+    }
+    const r = await L.pipeline(cmds);
+    let syncMinutes = null;
+    if (b.status) { try { syncMinutes = JSON.parse(r[2] || '{}').syncMinutes || 5; } catch { syncMinutes = 5; } }
+    const raw = Array.isArray(r[0]) ? r[0] : r[0] ? [r[0]] : [];
+    const commands = raw.map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean);
     return L.send(res, 200, { ok: true, commands, syncMinutes });
   }
 

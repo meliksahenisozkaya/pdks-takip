@@ -63,9 +63,9 @@ const S = {
 const R = () => S.settings.rules;
 
 async function load(from, to) {
-  const j = await api('/api/data?from=' + from + '&to=' + to);
+  const j = await api('/api/data?from=' + from + '&to=' + to + (S.firstLog === undefined ? '&first=1' : ''));
   S.settings = j.settings; S.personnel = j.personnel || []; S.logs = j.logs || [];
-  S.firstLog = j.firstLog; S.bridge = j.bridge; S.bridgeKey = j.bridgeKey; S.pending = j.pending || [];
+  if (j.firstLog !== undefined && (S.firstLog === undefined || j.firstLog)) S.firstLog = j.firstLog; S.bridge = j.bridge; S.bridgeKey = j.bridgeKey; S.pending = j.pending || [];
   S.range = { from: j.from, to: j.to };
   renderHeader();
   return j;
@@ -186,7 +186,7 @@ function bridgeState() {
   const b = S.bridge;
   if (!b || !b.seen) return { cls: 'bad', text: 'Köprü hiç bağlanmadı', online: false };
   const sec = (Date.now() - new Date(b.seen).getTime()) / 1000;
-  if (sec > 120) return { cls: 'bad', text: 'Bilgisayar çevrimdışı · ' + ago(b.seen), online: false };
+  if (sec > 420) return { cls: 'bad', text: 'Bilgisayar çevrimdışı · ' + ago(b.seen), online: false };
   if (!b.lastOk) return { cls: 'warn', text: 'Cihaza ulaşılamıyor', online: true };
   return { cls: 'ok', text: 'Cihaz bağlı · son çekim ' + (b.lastSync ? b.lastSync.slice(11, 16) : '–'), online: true };
 }
@@ -204,10 +204,10 @@ async function runCommand(type, label, data) {
   const st = bridgeState();
   if (!st.online) { toast('Bilgisayardaki köprü çevrimdışı. Bilgisayarın açık ve internete bağlı olduğundan emin olun.', 'bad', 6000); return null; }
   const { id } = await save({ op: 'command', type, data });
-  toast((label || 'Komut') + ' gönderildi, bilgisayar işliyor…', '', 60000);
-  const until = Date.now() + 120000;
+  toast((label || 'Komut') + ' gönderildi, bilgisayar en geç 30 sn içinde alıp işleyecek…', '', 90000);
+  const until = Date.now() + 150000;
   while (Date.now() < until) {
-    await new Promise(r => setTimeout(r, 2000));
+    await new Promise(r => setTimeout(r, 4000));
     const r = await save({ op: 'result', id });
     if (r.done) {
       if (r.result.ok) toast((label || 'Komut') + ' tamam ✓', 'ok'); else toast('Hata: ' + r.result.error, 'bad', 8000);
@@ -645,7 +645,7 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 setInterval(async () => {
   if (document.hidden || !S.settings || $('#app').classList.contains('hidden')) return;
   try { await load(S.range.from, S.range.to); if (S.tab === 'today') renderToday(); else if (S.tab === 'settings') renderSettings(); } catch { }
-}, 60000);
+}, 180000);
 start();
 
 /* ========= AYLIK DEVAM RAPORU (PDF) ========= */

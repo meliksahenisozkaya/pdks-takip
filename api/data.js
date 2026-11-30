@@ -52,7 +52,7 @@ module.exports = L.wrap(async (req, res) => {
   }
   // Takibin başladığı ilk gün (öncesi "gelmedi" sayılmasın)
   let firstLog = null;
-  const mk = (await L.redis('KEYS', L.P + 'l:*')) || [];
+  const mk = q.first ? ((await L.redis('KEYS', L.P + 'l:*')) || []) : [];
   if (mk.length) {
     mk.sort();
     const f = (await L.redis('HKEYS', mk[0])) || [];

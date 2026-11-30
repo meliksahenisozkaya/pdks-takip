@@ -2,7 +2,7 @@
 # Penceresi yoktur; arka planda çalışır. Ayarlar: ayar.json
 $ErrorActionPreference = 'Stop'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '1.1.0'
+$Version = '1.2.0'
 
 # Cihaz DLL'i 32 bit: 64 bit PowerShell'de açıldıysa 32 bit ile yeniden başlat
 if ([IntPtr]::Size -ne 4) {
@@ -205,12 +205,11 @@ function DoSync {
         $lines = @(WithDevice { [PdksDev]::ReadLogs($M) })
         $all = New-Object System.Collections.ArrayList
         $max = $State.lastMax
-        $limit = ''
-        if ($State.lastMax) { $limit = ([datetime]::ParseExact($State.lastMax, 'yyyy-MM-dd HH:mm:ss', $null)).AddDays(-2).ToString('yyyy-MM-dd HH:mm:ss') }
         foreach ($l in $lines) {
             $p = $l.Split('|')
             if ($p[1] -gt $max) { $max = $p[1] }
-            if ($limit -and $p[1] -lt $limit) { continue }
+            # Sadece son gönderilenden yeni kayıtlar (bulut komut sayısı az olsun)
+            if ($State.lastMax -and $p[1] -le $State.lastMax) { continue }
             [void]$all.Add(@{ u = [int]$p[0]; t = $p[1]; v = [int]$p[2] })
         }
         $added = 0
@@ -281,15 +280,23 @@ if ($TestOnce) {
 Log "Köprü başladı (sürüm $Version) - site: $Site"
 $syncMinutes = 5
 $nextSync = Get-Date
+$pollN = 0
 while ($true) {
+    $sendStatus = ($pollN % 4 -eq 0)
     if ((Get-Date) -ge $nextSync) {
         try { [void](DoSync) } catch {}
         $nextSync = (Get-Date).AddMinutes($syncMinutes)
+        $sendStatus = $true
     }
     try {
-        $r = Api @{ op = 'poll'; status = $script:Status }
+        $req = @{ op = 'poll' }
+        if ($sendStatus) { $req.status = $script:Status }
+        $r = Api $req
         if ($r.syncMinutes) { $syncMinutes = [Math]::Max(1, [int]$r.syncMinutes) }
-        foreach ($c in @($r.commands)) { if ($c -and $c.id) { Log "Komut: $($c.type)"; RunCommand $c } }
+        $had = $false
+        foreach ($c in @($r.commands)) { if ($c -and $c.id) { Log "Komut: $($c.type)"; RunCommand $c; $had = $true } }
+        if ($had) { $pollN = -1 }  # komuttan sonra durumu hemen bildir
     } catch { Log ("Siteye ulaşılamadı: " + $_.Exception.Message) }
-    Start-Sleep -Seconds 15
+    $pollN++
+    Start-Sleep -Seconds 30
 }
