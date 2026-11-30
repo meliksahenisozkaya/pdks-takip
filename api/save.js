@@ -62,6 +62,22 @@ module.exports = L.wrap(async (req, res) => {
       const v = await L.redis('HGET', L.P + 'cmdres', id);
       return L.send(res, 200, { done: !!v, result: v ? JSON.parse(v) : null });
     }
+    case 'clearLogs': {
+      // Seçilen tarih aralığındaki tüm hareketleri siteden kalıcı olarak siler
+      const from = String(b.from || ''), to = String(b.to || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return L.send(res, 400, { error: 'Geçerli bir tarih aralığı seçin.' });
+      const ms = L.months(from.slice(0, 7), to.slice(0, 7));
+      const all = await L.pipeline(ms.map(m => ['HGETALL', L.P + 'l:' + m]));
+      const del = [];
+      ms.forEach((m, i) => {
+        const h = all[i] || [];
+        const fields = [];
+        for (let k = 0; k < h.length; k += 2) { const t = h[k].split('|')[1] || ''; const d = t.slice(0, 10); if (d >= from && d <= to) fields.push(h[k]); }
+        for (let k = 0; k < fields.length; k += 500) del.push(['HDEL', L.P + 'l:' + m, ...fields.slice(k, k + 500)]);
+      });
+      const r = del.length ? await L.pipeline(del) : [];
+      return L.send(res, 200, { ok: true, deleted: r.reduce((a, x) => a + (Number(x) || 0), 0) });
+    }
     case 'newBridgeKey': {
       const k = L.rnd(20);
       await L.redis('SET', L.P + 'bridgekey', k);

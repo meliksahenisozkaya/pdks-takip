@@ -847,3 +847,19 @@ $('#dlBridge').onclick = async () => {
   } catch (e) { toast(e.message, 'bad', 6000); }
   b.disabled = false;
 };
+
+/* ========= Sitedeki hareketleri silme ========= */
+$('#clrLogs').onclick = async () => {
+  const from = $('#clrFrom').value, to = $('#clrTo').value;
+  if (!from || !to || from > to) return toast('Geçerli bir tarih aralığı seçin', 'bad');
+  try {
+    await ensure(addDays(from, -1), addDays(to, 1));
+    const n = S.logs.filter(l => l.t.slice(0, 10) >= from && l.t.slice(0, 10) <= to).length;
+    if (!n) return toast('Bu aralıkta silinecek hareket yok', 'bad');
+    if (!(await confirmBox('Hareketleri kalıcı olarak sil', `<b>${trDate(from)} – ${trDate(to)}</b> arasındaki <b>${n} hareket</b> siteden silinecek. Puantaj ve raporlardan da kalkar. <b>Bu işlem geri alınamaz.</b>`, 'Kalıcı olarak sil', true))) return;
+    const r = await save({ op: 'clearLogs', from, to });
+    S.logs = S.logs.filter(l => !(l.t.slice(0, 10) >= from && l.t.slice(0, 10) <= to));
+    S.firstLog = undefined; await load(S.range.from, S.range.to);
+    toast(r.deleted + ' hareket silindi ✓', 'ok', 6000);
+  } catch (e) { toast(e.message, 'bad'); }
+};
