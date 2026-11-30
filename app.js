@@ -449,7 +449,6 @@ function detailTable({ p, rows }) {
     <td><span class="tag ${r.cls}">${esc(r.status)}</span>${r.count > 2 ? ` <span class="muted small">${r.count} okutma</span>` : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
-$('#repPrint').onclick = () => window.print();
 $('#repCsv').onclick = () => {
   const data = reportData(); const f = $('#repFrom').value, t = $('#repTo').value;
   const rows = [['Personel No', 'Ad Soyad', 'Bölüm', 'Gelinen gün', 'Çalışma (saat)', 'Fazla mesai (saat)', 'Geç kalma (adet)', 'Geç kalma (dk)', 'Erken çıkış (adet)', 'Erken çıkış (dk)', 'Gelmedi (gün)', 'Çıkış yok (gün)']];
@@ -663,19 +662,24 @@ function slotDay(punches, dayOver, p, d) {
   const s = new Array(8).fill(null);
   if (!t.length) return { s, extra: 0, net: 0, brk: 0 };
   if (t.length >= 8) { for (let i = 0; i < 7; i++) s[i] = t[i]; s[7] = t[t.length - 1]; }
+  else if (t.length === 1 || !dayOver) { t.forEach((x, i) => { s[i] = x; }); }
   else {
-    // Sırayı bozmadan her okutmayı beklenen saate en yakın kutuya yerleştir
-    const exp = slotTimes(p); const base = new Date(d + 'T00:00:00').getTime();
-    const mins = t.map(x => (parseT(x).getTime() - base) / 60000);
-    const n = mins.length, INF = 1e12;
-    const dp = Array.from({ length: n + 1 }, () => new Array(9).fill(INF)); const ch = Array.from({ length: n + 1 }, () => new Array(9).fill(0));
-    for (let j = 0; j <= 8; j++) dp[0][j] = 0;
-    for (let i = 1; i <= n; i++) for (let j = i; j <= 8; j++) {
-      const a = dp[i][j - 1], b2 = dp[i - 1][j - 1] + Math.abs(mins[i - 1] - exp[j - 1]);
-      if (b2 <= a) { dp[i][j] = b2; ch[i][j] = 1; } else { dp[i][j] = a; ch[i][j] = 0; }
+    // İlk okutma giriş, son okutma çıkış; aradakiler sırası bozulmadan en yakın mola saatine
+    s[0] = t[0]; s[7] = t[t.length - 1];
+    const mid = t.slice(1, -1);
+    if (mid.length) {
+      const exp = slotTimes(p).slice(1, 7); const base = new Date(d + 'T00:00:00').getTime();
+      const mins = mid.map(x => (parseT(x).getTime() - base) / 60000);
+      const n = mins.length, K = 6, INF = 1e12;
+      const dp = Array.from({ length: n + 1 }, () => new Array(K + 1).fill(INF)); const ch = Array.from({ length: n + 1 }, () => new Array(K + 1).fill(0));
+      for (let j = 0; j <= K; j++) dp[0][j] = 0;
+      for (let i = 1; i <= n; i++) for (let j = i; j <= K; j++) {
+        const a = dp[i][j - 1], b2 = dp[i - 1][j - 1] + Math.abs(mins[i - 1] - exp[j - 1]);
+        if (b2 <= a) { dp[i][j] = b2; ch[i][j] = 1; } else { dp[i][j] = a; ch[i][j] = 0; }
+      }
+      let i = n, j = K;
+      while (i > 0) { if (ch[i][j]) { s[j] = mid[i - 1]; i--; } j--; }
     }
-    let i = n, j = 8;
-    while (i > 0) { if (ch[i][j]) { s[j - 1] = t[i - 1]; i--; } j--; }
   }
   const m = x => parseT(x).getTime() / 60000;
   let brk = 0;
@@ -724,6 +728,7 @@ function reportPage(p, mon, rep) {
       if (n === 1 && d < todayStr()) parts.push('Çıkış yok');
       if (sl.extra) parts.push('+' + sl.extra + ' fazla okutma');
       if (!c.isWork) parts.push('Tatil günü');
+      if (c.inside) parts.push('İçeride (gün sürüyor)');
       st = parts.join(', ') || 'Tam';
     }
     return `<tr class="${cls}"><td>${trDate(d).slice(0, 5)}</td><td>${DAYS[c.dow]}</td>${sl.s.map(x => `<td class="t">${x ? hm(x) : ''}</td>`).join('')}<td class="t">${sl.brk ? durHM(sl.brk) : ''}</td><td class="t b">${sl.net ? durHM(sl.net) : ''}</td><td class="st">${st}</td></tr>`;
@@ -745,7 +750,8 @@ function reportPage(p, mon, rep) {
   <div class="foot">
     <div>${sum.absent.length ? '<b>Gelmediği günler:</b> ' + sum.absent.map(d => trDate(d).slice(0, 5)).join(', ') : '<b>Gelmediği gün yok.</b>'}${sum.holidayWork ? ' &nbsp;·&nbsp; <b>Tatil günü çalışma:</b> ' + sum.holidayWork + ' gün' : ''}${sum.missing ? ' &nbsp;·&nbsp; <b>Eksik okutmalı gün:</b> ' + sum.missing : ''}</div>
     <div class="note">Okutma sırası: 1 mesai girişi · 2–3 çay molası · 4–5 öğle arası · 6–7 çay molası · son okutma mesai çıkışı. Net çalışma = çıkış − giriş − molalar.</div>
-    <div class="sign"><div>Personel<br><br>İmza</div><div>Yetkili<br><br>İmza</div></div>
+    <div class="decl">Yukarıda yer alan ${MONTHS[mon.mo - 1]} ${mon.y} ayına ait giriş-çıkış saatlerimin ve devam bilgilerimin doğru olduğunu beyan ederim.</div>
+    <div class="sign"><div><b>PERSONEL</b><span>Adı Soyadı: ${esc(p.name || '')}</span><span>Tarih: ....../....../${mon.y}</span><span class="line">İmza</span></div><div><b>YETKİLİ</b><span>Adı Soyadı: ..................................</span><span>Tarih: ....../....../${mon.y}</span><span class="line">İmza</span></div></div>
     <div class="printed">Rapor tarihi: ${trDate(todayStr())} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}</div>
   </div></section>`;
 }
@@ -755,15 +761,15 @@ function summaryPage(mon, reps) {
   ${reps.map(({ p, rep: { sum } }) => `<tr><td>${p.id}</td><td style="text-align:left"><b>${esc(p.name || '')}</b></td><td>${sum.workDays}</td><td>${sum.came}</td><td>${sum.absent.length}</td><td>%${sum.rate}</td><td>${durHM(sum.net)}</td><td>${sum.lateN}</td></tr>`).join('')}
   </tbody></table></section>`;
 }
-const REPORT_CSS = `@page{size:A4 portrait;margin:9mm 8mm}*{box-sizing:border-box}body{margin:0;font:8.6pt/1.25 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
+const REPORT_CSS = `@page{size:A4 portrait;margin:8mm 8mm}*{box-sizing:border-box}body{margin:0;font:8.6pt/1.25 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
 .bar{position:sticky;top:0;background:#0e1628;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:2}.bar button{background:#ff9a3c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}.bar span{opacity:.8}
 .page{width:194mm;min-height:279mm;margin:10px auto;background:#fff;padding:7mm;box-shadow:0 2px 10px rgba(0,0,0,.15);page-break-after:always;break-after:page}
 header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #ff9a3c;padding-bottom:6px;margin-bottom:8px}.co{font-weight:700;color:#555;font-size:9pt}h1{margin:2px 0 0;font-size:15pt}.mon{font-size:11pt;color:#c25e00;font-weight:700}
 .who{text-align:right;display:flex;flex-direction:column}.who b{font-size:13pt}.who span{color:#444}
-.boxes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:8px}.boxes div{border:1px solid #ccd;border-radius:5px;padding:4px 5px;text-align:center}.boxes b{display:block;font-size:12pt}.boxes span{font-size:7.2pt;color:#555}.boxes .r b{color:#c0262d}
-table{width:100%;border-collapse:collapse}th{background:#0e1628;color:#fff;font-weight:600;font-size:7.3pt;padding:3px 2px;border:1px solid #0e1628;line-height:1.15}td{border:1px solid #c9ced8;padding:2.2px 3px;text-align:center;white-space:nowrap}td.t{font-variant-numeric:tabular-nums}td.b{font-weight:700}td.st{text-align:left;white-space:normal;font-size:7.4pt;color:#333}
+.boxes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:6px}.boxes div{border:1px solid #ccd;border-radius:5px;padding:3px 4px;text-align:center}.boxes b{display:block;font-size:12pt}.boxes span{font-size:7.2pt;color:#555}.boxes .r b{color:#c0262d}
+table{width:100%;border-collapse:collapse}th{background:#0e1628;color:#fff;font-weight:600;font-size:7.3pt;padding:3px 2px;border:1px solid #0e1628;line-height:1.15}td{border:1px solid #c9ced8;padding:1.5px 3px;text-align:center;white-space:nowrap}td.t{font-variant-numeric:tabular-nums}td.b{font-weight:700}td.st{text-align:left;white-space:normal;font-size:7.4pt;color:#333}
 tr.abs td{background:#fde4e4}tr.abs td.st{color:#b00;font-weight:700}tr.hol td{background:#f1f3f6;color:#777}tbody tr:nth-child(even):not(.abs):not(.hol) td{background:#fafbfc}
-.foot{margin-top:7px;font-size:8pt}.note{color:#666;font-size:7.2pt;margin-top:4px}.sign{display:flex;justify-content:space-between;margin-top:14px}.sign div{width:42%;border-top:1px solid #999;padding-top:3px;text-align:center;color:#444}.printed{margin-top:8px;text-align:right;color:#888;font-size:7pt}
+.foot{margin-top:5px;font-size:8pt;break-inside:avoid}.note{color:#666;font-size:7.2pt;margin-top:4px}.decl{margin-top:5px;font-size:8.4pt;font-style:italic}.sign{display:flex;justify-content:space-between;margin-top:8px;gap:14px}.sign>div{flex:1;border:1px solid #9aa;border-radius:5px;padding:4px 8px;display:flex;flex-direction:column;gap:3px;font-size:8.4pt}.sign b{font-size:9pt}.sign .line{margin-top:14px;border-top:1px solid #777;padding-top:2px;text-align:center;color:#555}.printed{margin-top:8px;text-align:right;color:#888;font-size:7pt}
 table.sum td,table.sum th{font-size:9pt;padding:5px}
 @media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}}`;
 // Açılır pencere yerine sayfa içinde tam ekran önizleme (tarayıcı engellemesin diye)
@@ -795,7 +801,7 @@ $('#repPdf').onclick = async () => {
     if (!people.length) { b.disabled = false; return toast('Raporlanacak personel yok', 'bad'); }
     const reps = people.map(p => ({ p, rep: personReport(p, mon.from, mon.to, g, now) }));
     const title = `Devam Raporu ${MONTHS[mon.mo - 1]} ${mon.y}${u ? ' - ' + (people[0].name || people[0].id) : ''}`;
-    const body = (people.length > 1 ? summaryPage(mon, reps) : '') + reps.map(({ p, rep }) => reportPage(p, mon, rep)).join('');
+    const body = reps.map(({ p, rep }) => reportPage(p, mon, rep)).join('') + (people.length > 1 ? summaryPage(mon, reps) : '');
     showReport(title, `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${REPORT_CSS}.bar{display:none}</style></head><body>${body}</body></html>`);
   } catch (e) { toast(e.message, 'bad'); }
   b.disabled = false;
