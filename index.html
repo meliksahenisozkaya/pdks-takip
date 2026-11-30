@@ -105,6 +105,7 @@
       <div class="row between wrap gap">
         <h2>Puantaj</h2>
         <div class="row gap wrap">
+          <button class="btn primary" id="repPdf">📄 Aylık devam raporu (PDF)</button>
           <button class="btn ghost" id="repCsv">⇩ Excel</button>
           <button class="btn ghost" id="repPrint">⎙ Yazdır</button>
         </div>
@@ -159,6 +160,12 @@
             </div>
             <label>Çalışma günleri</label>
             <div class="days" id="sDays"></div>
+            <label>Mola saatleri (aylık devam raporunda okutmaları yerleştirmek için)</label>
+            <div class="two">
+              <label>1. çay başlangıç<input type="time" id="sT1"></label><label>1. çay bitiş<input type="time" id="sT1e"></label>
+              <label>Öğle başlangıç<input type="time" id="sL"></label><label>Öğle bitiş<input type="time" id="sLe"></label>
+              <label>2. çay başlangıç<input type="time" id="sT2"></label><label>2. çay bitiş<input type="time" id="sT2e"></label>
+            </div>
             <div class="two">
               <label>Gün başlangıcı (saat)<input type="number" id="sDayStart" min="0" max="12" title="Bu saatten önceki okutmalar bir önceki güne sayılır (gece vardiyası)"></label>
               <label>Çift okutma (dk)<input type="number" id="sDup" min="0" max="30" title="Aynı kişinin bu süre içindeki tekrar okutmaları tek sayılır"></label>

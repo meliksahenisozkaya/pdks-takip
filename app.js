@@ -550,6 +550,8 @@ function renderSettings() {
   $('#sStart').value = r.shiftStart; $('#sEnd').value = r.shiftEnd; $('#sBreak').value = r.breakMin;
   $('#sMinOt').value = r.minOvertime; $('#sLateTol').value = r.lateTol; $('#sEarlyTol').value = r.earlyTol;
   $('#sDayStart').value = r.dayStartHour; $('#sDup').value = r.dupMin; $('#sSync').value = s.syncMinutes;
+  const bk = r.breaks || {};
+  $('#sT1').value = bk.tea1 || '10:00'; $('#sT1e').value = bk.tea1End || '10:15'; $('#sL').value = bk.lunch || '12:30'; $('#sLe').value = bk.lunchEnd || '13:15'; $('#sT2').value = bk.tea2 || '15:30'; $('#sT2e').value = bk.tea2End || '15:45';
   $('#sDays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" value="${d}" ${r.workDays.map(Number).includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('');
   const b = S.bridge || {}; const st = bridgeState();
   $('#bridgeInfo').innerHTML = `
@@ -568,6 +570,7 @@ $('#saveSettings').onclick = async () => {
     lateTol: Number($('#sLateTol').value) || 0, earlyTol: Number($('#sEarlyTol').value) || 0,
     dayStartHour: Number($('#sDayStart').value) || 0, dupMin: Number($('#sDup').value) || 0,
     workDays: $$('#sDays input:checked').map(i => Number(i.value)),
+    breaks: { tea1: $('#sT1').value || '10:00', tea1End: $('#sT1e').value || '10:15', lunch: $('#sL').value || '12:30', lunchEnd: $('#sLe').value || '13:15', tea2: $('#sT2').value || '15:30', tea2End: $('#sT2e').value || '15:45' },
   });
   const settings = { companyName: $('#sCompany').value.trim(), syncMinutes: Number($('#sSync').value) || 5, rules };
   try { await save({ op: 'settings', settings }); S.settings = Object.assign(S.settings, settings); renderHeader(); toast('Ayarlar kaydedildi ✓', 'ok'); }
@@ -645,3 +648,142 @@ setInterval(async () => {
   try { await load(S.range.from, S.range.to); if (S.tab === 'today') renderToday(); else if (S.tab === 'settings') renderSettings(); } catch { }
 }, 60000);
 start();
+
+/* ========= AYLIK DEVAM RAPORU (PDF) ========= */
+// Okutma sırası: 1 mesai girişi, 2 çay molası başl., 3 çay molası bitiş, 4 öğle arası başl.,
+// 5 öğle arası bitiş, 6 çay molası başl., 7 çay molası bitiş, 8 mesai çıkışı
+const SLOTS = ['Mesai<br>Giriş', '1. Çay<br>Başlangıç', '1. Çay<br>Bitiş', 'Öğle<br>Başlangıç', 'Öğle<br>Bitiş', '2. Çay<br>Başlangıç', '2. Çay<br>Bitiş', 'Mesai<br>Çıkış'];
+// Mola saatleri (Ayarlar'dan değişir). Eksik okutmalı günlerde okutmalar en yakın saate yerleştirilir.
+function slotTimes(p) {
+  const r = R(), sh = shiftOf(p), b = r.breaks || {};
+  return [sh.start, b.tea1 || '10:00', b.tea1End || '10:15', b.lunch || '12:30', b.lunchEnd || '13:15', b.tea2 || '15:30', b.tea2End || '15:45', sh.end].map(toMin);
+}
+function slotDay(punches, dayOver, p, d) {
+  const t = punches.map(x => x.t);
+  const s = new Array(8).fill(null);
+  if (!t.length) return { s, extra: 0, net: 0, brk: 0 };
+  if (t.length >= 8) { for (let i = 0; i < 7; i++) s[i] = t[i]; s[7] = t[t.length - 1]; }
+  else {
+    // Sırayı bozmadan her okutmayı beklenen saate en yakın kutuya yerleştir
+    const exp = slotTimes(p); const base = new Date(d + 'T00:00:00').getTime();
+    const mins = t.map(x => (parseT(x).getTime() - base) / 60000);
+    const n = mins.length, INF = 1e12;
+    const dp = Array.from({ length: n + 1 }, () => new Array(9).fill(INF)); const ch = Array.from({ length: n + 1 }, () => new Array(9).fill(0));
+    for (let j = 0; j <= 8; j++) dp[0][j] = 0;
+    for (let i = 1; i <= n; i++) for (let j = i; j <= 8; j++) {
+      const a = dp[i][j - 1], b2 = dp[i - 1][j - 1] + Math.abs(mins[i - 1] - exp[j - 1]);
+      if (b2 <= a) { dp[i][j] = b2; ch[i][j] = 1; } else { dp[i][j] = a; ch[i][j] = 0; }
+    }
+    let i = n, j = 8;
+    while (i > 0) { if (ch[i][j]) { s[j - 1] = t[i - 1]; i--; } j--; }
+  }
+  const m = x => parseT(x).getTime() / 60000;
+  let brk = 0;
+  for (const [a, b] of [[1, 2], [3, 4], [5, 6]]) if (s[a] && s[b]) brk += m(s[b]) - m(s[a]);
+  const net = s[0] && s[7] ? Math.max(0, m(s[7]) - m(s[0]) - brk) : 0;
+  return { s, extra: Math.max(0, t.length - 8), net, brk };
+}
+function monthBounds() {
+  let m = $('#repMonth').value || ($('#repFrom').value || todayStr()).slice(0, 7);
+  const [y, mo] = m.split('-').map(Number);
+  return { m, y, mo, from: m + '-01', to: ymd(new Date(y, mo, 0)) };
+}
+function personReport(p, from, to, g, now) {
+  const rows = []; const today = todayStr();
+  const sum = { workDays: 0, came: 0, absent: [], holidayWork: 0, net: 0, brk: 0, lateN: 0, late: 0, missing: 0, inSum: 0, inN: 0 };
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const punches = (g[p.id] || {})[d] || [];
+    const c = dayCalc(p, d, punches, now);
+    const sl = slotDay(punches, d < today, p, d);
+    const counted = d <= today && !(p.startDate && d < p.startDate) && !(S.firstLog == null || d < S.firstLog);
+    if (c.isWork && counted) sum.workDays++;
+    if (punches.length) {
+      sum.came++; if (!c.isWork) sum.holidayWork++;
+      sum.net += sl.net; sum.brk += sl.brk;
+      const im = parseT(punches[0].t); sum.inSum += im.getHours() * 60 + im.getMinutes(); sum.inN++;
+      if (c.late) { sum.lateN++; sum.late += c.late; }
+      if (punches.length > 1 && punches.length < 8 && d < today) sum.missing++;
+    }
+    if (c.absent) sum.absent.push(d);
+    rows.push({ d, c, sl, n: punches.length });
+  }
+  sum.rate = sum.workDays ? Math.round(100 * (sum.workDays - sum.absent.length) / sum.workDays) : 0;
+  return { rows, sum };
+}
+function reportPage(p, mon, rep) {
+  const { rows, sum } = rep; const sh = shiftOf(p);
+  const avgIn = sum.inN ? Math.round(sum.inSum / sum.inN) : null;
+  const co = esc(S.settings.companyName || '');
+  const trs = rows.map(({ d, c, sl, n }) => {
+    const cls = c.absent ? 'abs' : !c.isWork ? 'hol' : '';
+    let st = n ? '' : esc(c.status || '');
+    if (n) {
+      const parts = [];
+      if (c.late) parts.push(dur(c.late) + ' geç');
+      if (n < 8 && n > 1 && d < todayStr()) parts.push('Eksik okutma (' + n + '/8)');
+      if (n === 1 && d < todayStr()) parts.push('Çıkış yok');
+      if (sl.extra) parts.push('+' + sl.extra + ' fazla okutma');
+      if (!c.isWork) parts.push('Tatil günü');
+      st = parts.join(', ') || 'Tam';
+    }
+    return `<tr class="${cls}"><td>${trDate(d).slice(0, 5)}</td><td>${DAYS[c.dow]}</td>${sl.s.map(x => `<td class="t">${x ? hm(x) : ''}</td>`).join('')}<td class="t">${sl.brk ? durHM(sl.brk) : ''}</td><td class="t b">${sl.net ? durHM(sl.net) : ''}</td><td class="st">${st}</td></tr>`;
+  }).join('');
+  return `<section class="page">
+  <header><div><div class="co">${co}</div><h1>Aylık Personel Devam Raporu</h1><div class="mon">${MONTHS[mon.mo - 1]} ${mon.y}</div></div>
+    <div class="who"><b>${esc(p.name || 'No ' + p.id)}</b><span>Personel no: ${p.id}${p.dept ? ' · ' + esc(p.dept) : ''}</span><span>Vardiya: ${sh.start} – ${sh.end}</span></div></header>
+  <div class="boxes">
+    <div><b>${sum.workDays}</b><span>İş günü</span></div>
+    <div><b>${sum.came}</b><span>Geldiği gün</span></div>
+    <div class="r"><b>${sum.absent.length}</b><span>Gelmediği gün</span></div>
+    <div><b>%${sum.rate}</b><span>Devamlılık</span></div>
+    <div><b>${durHM(sum.net)}</b><span>Toplam net çalışma</span></div>
+    <div><b>${durHM(sum.brk)}</b><span>Toplam mola</span></div>
+    <div><b>${sum.lateN}</b><span>Geç kalma${sum.late ? ' (' + dur(sum.late) + ')' : ''}</span></div>
+    <div><b>${avgIn != null ? pad(Math.floor(avgIn / 60)) + ':' + pad(avgIn % 60) : '–'}</b><span>Ort. giriş saati</span></div>
+  </div>
+  <table><thead><tr><th>Tarih</th><th>Gün</th>${SLOTS.map(x => `<th>${x}</th>`).join('')}<th>Mola</th><th>Net<br>çalışma</th><th>Açıklama</th></tr></thead><tbody>${trs}</tbody></table>
+  <div class="foot">
+    <div>${sum.absent.length ? '<b>Gelmediği günler:</b> ' + sum.absent.map(d => trDate(d).slice(0, 5)).join(', ') : '<b>Gelmediği gün yok.</b>'}${sum.holidayWork ? ' &nbsp;·&nbsp; <b>Tatil günü çalışma:</b> ' + sum.holidayWork + ' gün' : ''}${sum.missing ? ' &nbsp;·&nbsp; <b>Eksik okutmalı gün:</b> ' + sum.missing : ''}</div>
+    <div class="note">Okutma sırası: 1 mesai girişi · 2–3 çay molası · 4–5 öğle arası · 6–7 çay molası · son okutma mesai çıkışı. Net çalışma = çıkış − giriş − molalar.</div>
+    <div class="sign"><div>Personel<br><br>İmza</div><div>Yetkili<br><br>İmza</div></div>
+    <div class="printed">Rapor tarihi: ${trDate(todayStr())} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}</div>
+  </div></section>`;
+}
+function summaryPage(mon, reps) {
+  return `<section class="page"><header><div><div class="co">${esc(S.settings.companyName || '')}</div><h1>Aylık Devam Özeti</h1><div class="mon">${MONTHS[mon.mo - 1]} ${mon.y}</div></div></header>
+  <table class="sum"><thead><tr><th>No</th><th>Ad Soyad</th><th>İş günü</th><th>Geldiği gün</th><th>Gelmediği gün</th><th>Devamlılık</th><th>Net çalışma</th><th>Geç kalma</th></tr></thead><tbody>
+  ${reps.map(({ p, rep: { sum } }) => `<tr><td>${p.id}</td><td style="text-align:left"><b>${esc(p.name || '')}</b></td><td>${sum.workDays}</td><td>${sum.came}</td><td>${sum.absent.length}</td><td>%${sum.rate}</td><td>${durHM(sum.net)}</td><td>${sum.lateN}</td></tr>`).join('')}
+  </tbody></table></section>`;
+}
+const REPORT_CSS = `@page{size:A4 portrait;margin:9mm 8mm}*{box-sizing:border-box}body{margin:0;font:8.6pt/1.25 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
+.bar{position:sticky;top:0;background:#0e1628;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:2}.bar button{background:#ff9a3c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}.bar span{opacity:.8}
+.page{width:194mm;min-height:279mm;margin:10px auto;background:#fff;padding:7mm;box-shadow:0 2px 10px rgba(0,0,0,.15);page-break-after:always;break-after:page}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #ff9a3c;padding-bottom:6px;margin-bottom:8px}.co{font-weight:700;color:#555;font-size:9pt}h1{margin:2px 0 0;font-size:15pt}.mon{font-size:11pt;color:#c25e00;font-weight:700}
+.who{text-align:right;display:flex;flex-direction:column}.who b{font-size:13pt}.who span{color:#444}
+.boxes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:8px}.boxes div{border:1px solid #ccd;border-radius:5px;padding:4px 5px;text-align:center}.boxes b{display:block;font-size:12pt}.boxes span{font-size:7.2pt;color:#555}.boxes .r b{color:#c0262d}
+table{width:100%;border-collapse:collapse}th{background:#0e1628;color:#fff;font-weight:600;font-size:7.3pt;padding:3px 2px;border:1px solid #0e1628;line-height:1.15}td{border:1px solid #c9ced8;padding:2.2px 3px;text-align:center;white-space:nowrap}td.t{font-variant-numeric:tabular-nums}td.b{font-weight:700}td.st{text-align:left;white-space:normal;font-size:7.4pt;color:#333}
+tr.abs td{background:#fde4e4}tr.abs td.st{color:#b00;font-weight:700}tr.hol td{background:#f1f3f6;color:#777}tbody tr:nth-child(even):not(.abs):not(.hol) td{background:#fafbfc}
+.foot{margin-top:7px;font-size:8pt}.note{color:#666;font-size:7.2pt;margin-top:4px}.sign{display:flex;justify-content:space-between;margin-top:14px}.sign div{width:42%;border-top:1px solid #999;padding-top:3px;text-align:center;color:#444}.printed{margin-top:8px;text-align:right;color:#888;font-size:7pt}
+table.sum td,table.sum th{font-size:9pt;padding:5px}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}}`;
+$('#repPdf').onclick = async () => {
+  const w = window.open('', '_blank');
+  if (!w) return toast('Açılır pencere engellendi. Tarayıcıda bu siteye izin verin.', 'bad', 6000);
+  w.document.write('<p style="font:16px sans-serif;padding:30px">Rapor hazırlanıyor…</p>');
+  try {
+    const mon = monthBounds();
+    await ensure(addDays(mon.from, -1), addDays(mon.to, 1));
+    const g = groupLogs(); const now = new Date();
+    const u = $('#repUser').value;
+    const people = u ? S.personnel.filter(p => Number(p.id) === Number(u)) : activePeople();
+    if (!people.length) { w.close(); return toast('Raporlanacak personel yok', 'bad'); }
+    const reps = people.map(p => ({ p, rep: personReport(p, mon.from, mon.to, g, now) }));
+    const title = `Devam Raporu ${MONTHS[mon.mo - 1]} ${mon.y}${u ? ' - ' + (people[0].name || people[0].id) : ''}`;
+    const body = (people.length > 1 ? summaryPage(mon, reps) : '') + reps.map(({ p, rep }) => reportPage(p, mon, rep)).join('');
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${REPORT_CSS}</style></head><body>
+      <div class="bar"><button onclick="print()">📄 PDF olarak kaydet / Yazdır</button><span>Yazdır penceresinde hedef olarak "PDF olarak kaydet"i seçin.</span></div>${body}</body></html>`);
+    w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
+  } catch (e) { w.close(); toast(e.message, 'bad'); }
+};
