@@ -766,24 +766,37 @@ tr.abs td{background:#fde4e4}tr.abs td.st{color:#b00;font-weight:700}tr.hol td{b
 .foot{margin-top:7px;font-size:8pt}.note{color:#666;font-size:7.2pt;margin-top:4px}.sign{display:flex;justify-content:space-between;margin-top:14px}.sign div{width:42%;border-top:1px solid #999;padding-top:3px;text-align:center;color:#444}.printed{margin-top:8px;text-align:right;color:#888;font-size:7pt}
 table.sum td,table.sum th{font-size:9pt;padding:5px}
 @media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}}`;
+// Açılır pencere yerine sayfa içinde tam ekran önizleme (tarayıcı engellemesin diye)
+function showReport(title, html) {
+  let ov = document.getElementById('repOverlay');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'repOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100;background:#0b1220;display:flex;flex-direction:column';
+    ov.innerHTML = '<div style="display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #243352;flex-wrap:wrap"><button class="btn primary" id="repOvPrint">📄 PDF olarak kaydet / Yazdır</button><button class="btn ghost" id="repOvClose">✕ Kapat</button><span class="muted small">Yazdır penceresinde hedef olarak "PDF olarak kaydet"i seçin.</span></div><iframe id="repOvFrame" style="flex:1;border:0;background:#e9ecf1;width:100%"></iframe>';
+    document.body.appendChild(ov);
+    ov.querySelector('#repOvClose').onclick = () => { ov.style.display = 'none'; document.title = (S.settings.companyName || 'Personel Takip') + ' · PDKS'; };
+    ov.querySelector('#repOvPrint').onclick = () => { const f = ov.querySelector('#repOvFrame'); f.contentWindow.focus(); f.contentWindow.print(); };
+  }
+  ov.style.display = 'flex';
+  const f = ov.querySelector('#repOvFrame');
+  const doc = f.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  document.title = title; // PDF dosya adı olarak önerilir
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { } }, 700);
+}
 $('#repPdf').onclick = async () => {
-  const w = window.open('', '_blank');
-  if (!w) return toast('Açılır pencere engellendi. Tarayıcıda bu siteye izin verin.', 'bad', 6000);
-  w.document.write('<p style="font:16px sans-serif;padding:30px">Rapor hazırlanıyor…</p>');
+  const b = $('#repPdf'); b.disabled = true;
   try {
     const mon = monthBounds();
     await ensure(addDays(mon.from, -1), addDays(mon.to, 1));
     const g = groupLogs(); const now = new Date();
     const u = $('#repUser').value;
     const people = u ? S.personnel.filter(p => Number(p.id) === Number(u)) : activePeople();
-    if (!people.length) { w.close(); return toast('Raporlanacak personel yok', 'bad'); }
+    if (!people.length) { b.disabled = false; return toast('Raporlanacak personel yok', 'bad'); }
     const reps = people.map(p => ({ p, rep: personReport(p, mon.from, mon.to, g, now) }));
     const title = `Devam Raporu ${MONTHS[mon.mo - 1]} ${mon.y}${u ? ' - ' + (people[0].name || people[0].id) : ''}`;
     const body = (people.length > 1 ? summaryPage(mon, reps) : '') + reps.map(({ p, rep }) => reportPage(p, mon, rep)).join('');
-    w.document.open();
-    w.document.write(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${REPORT_CSS}</style></head><body>
-      <div class="bar"><button onclick="print()">📄 PDF olarak kaydet / Yazdır</button><span>Yazdır penceresinde hedef olarak "PDF olarak kaydet"i seçin.</span></div>${body}</body></html>`);
-    w.document.close();
-    setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600);
-  } catch (e) { w.close(); toast(e.message, 'bad'); }
+    showReport(title, `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${REPORT_CSS}.bar{display:none}</style></head><body>${body}</body></html>`);
+  } catch (e) { toast(e.message, 'bad'); }
+  b.disabled = false;
 };
