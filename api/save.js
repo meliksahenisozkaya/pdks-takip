@@ -1,7 +1,7 @@
 // Panelden yapılan değişiklikler: ayarlar, personel, manuel hareket ekle/sil, cihaza komut
 const L = require('./_lib');
 
-const CMD_TYPES = { sync: 'Kayıtları çek', time: 'Cihaz saatini ayarla', users: 'Cihazdaki kişileri getir', test: 'Bağlantı testi', clear: 'Cihaz hafızasını temizle', reimport: 'Eski impro kayıtlarını tekrar aktar' };
+const CMD_TYPES = { sync: 'Kayıtları çek', time: 'Cihaz saatini ayarla', users: 'Cihazdaki kişileri getir', test: 'Bağlantı testi', clear: 'Cihaz hafızasını temizle', reimport: 'Eski impro kayıtlarını tekrar aktar', setnames: 'İsimleri cihaza yaz' };
 
 module.exports = L.wrap(async (req, res) => {
   if (req.method !== 'POST') return L.send(res, 405, { error: 'POST gerekli' });
@@ -53,6 +53,7 @@ module.exports = L.wrap(async (req, res) => {
     case 'command': {
       if (!CMD_TYPES[b.type]) return L.send(res, 400, { error: 'bilinmeyen komut' });
       const cmd = { id: L.rnd(6), type: b.type, at: new Date().toISOString() };
+      if (b.type === 'setnames' && Array.isArray(b.data)) cmd.data = b.data.slice(0, 3000).map(x => ({ id: parseInt(x.id, 10), name: String(x.name || '').slice(0, 24) })).filter(x => x.id > 0);
       await L.redis('RPUSH', L.P + 'cmd', JSON.stringify(cmd));
       return L.send(res, 200, { ok: true, id: cmd.id });
     }

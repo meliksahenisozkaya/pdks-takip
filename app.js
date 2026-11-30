@@ -200,10 +200,10 @@ function renderHeader() {
 }
 
 /* ========= Komutlar (köprüye) ========= */
-async function runCommand(type, label) {
+async function runCommand(type, label, data) {
   const st = bridgeState();
   if (!st.online) { toast('Bilgisayardaki köprü çevrimdışı. Bilgisayarın açık ve internete bağlı olduğundan emin olun.', 'bad', 6000); return null; }
-  const { id } = await save({ op: 'command', type });
+  const { id } = await save({ op: 'command', type, data });
   toast((label || 'Komut') + ' gönderildi, bilgisayar işliyor…', '', 60000);
   const until = Date.now() + 120000;
   while (Date.now() < until) {
@@ -805,4 +805,24 @@ $('#repPdf').onclick = async () => {
     showReport(title, `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${REPORT_CSS}.bar{display:none}</style></head><body>${body}</body></html>`);
   } catch (e) { toast(e.message, 'bad'); }
   b.disabled = false;
+};
+
+/* ========= İsim işlemleri ========= */
+const trUpper = x => String(x || '').toLocaleUpperCase('tr-TR');
+// Cihaz ekranı için Türkçe harfleri sadeleştir (cihaz bazı harfleri göstermeyebilir)
+const asciiUpper = x => trUpper(x).replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/[^A-Z0-9 .\-]/g, '');
+$('#upperNames').onclick = async () => {
+  if (!(await confirmBox('İsimleri büyük harf yap', 'Sitedeki tüm personel isimleri BÜYÜK HARF yapılacak (ör. "Sezen Özdemir" → "SEZEN ÖZDEMİR").', 'Yap'))) return;
+  const list = S.personnel.map(p => Object.assign({}, p, { name: trUpper(p.name) }));
+  try { await save({ op: 'personnel', personnel: list }); S.personnel = list; toast('İsimler büyük harf yapıldı ✓', 'ok'); render(); } catch (e) { toast(e.message, 'bad'); }
+};
+$('#pushNames').onclick = async () => {
+  const people = S.personnel.filter(p => p.name);
+  if (!people.length) return toast('İsmi olan personel yok', 'bad');
+  const data = people.map(p => ({ id: Number(p.id), name: asciiUpper(p.name) }));
+  if (!(await confirmBox('İsimleri cihaza yaz', `${data.length} kişinin ismi cihazdaki kayıtlarının üzerine yazılacak. Cihaz ekranında Türkçe harfler sorun çıkarmasın diye sade büyük harf gönderilir:<br><br>${data.map(x => x.id + ' → <b>' + esc(x.name) + '</b>').join('<br>')}<br><br>Parmak izleri ve kayıtlar etkilenmez.`, 'Cihaza yaz'))) return;
+  try {
+    const r = await runCommand('setnames', 'İsimleri cihaza yazma', data);
+    if (r && r.ok) toast(`${r.data.ok} isim cihaza yazıldı${r.data.fail ? ', ' + r.data.fail + ' tanesi yazılamadı' : ''} ✓`, r.data.fail ? 'bad' : 'ok', 7000);
+  } catch (e) { toast(e.message, 'bad'); }
 };
