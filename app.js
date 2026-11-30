@@ -186,14 +186,14 @@ function bridgeState() {
   const b = S.bridge;
   if (!b || !b.seen) return { cls: 'bad', text: 'Köprü hiç bağlanmadı', online: false };
   const sec = (Date.now() - new Date(b.seen).getTime()) / 1000;
-  if (sec > 420) return { cls: 'bad', text: 'Bilgisayar çevrimdışı · ' + ago(b.seen), online: false };
+  if (sec > 420) return { cls: 'bad', text: 'Köprü bilgisayarı kapalı, son görülme ' + ago(b.seen), online: false };
   if (!b.lastOk) return { cls: 'warn', text: 'Cihaza ulaşılamıyor', online: true };
-  return { cls: 'ok', text: 'Cihaz bağlı · son çekim ' + (b.lastSync ? b.lastSync.slice(11, 16) : '–'), online: true };
+  return { cls: 'ok', text: 'Cihaz bağlı, son çekim ' + (b.lastSync ? b.lastSync.slice(11, 16) : '–'), online: true };
 }
 function renderHeader() {
-  const name = S.settings.companyName || 'Personel Takip';
-  $('#brandName').textContent = name;
-  document.title = name + ' · PDKS';
+  const name = S.settings.companyName || 'Personel takip';
+  $('#brandName').textContent = S.settings.companyName ? S.settings.companyName + ' personel takip' : 'Personel takip';
+  document.title = S.settings.companyName ? S.settings.companyName + ' personel takip' : 'Özkaya personel takip';
   const st = bridgeState();
   $('#bridgePill').className = 'bridge ' + st.cls;
   $('#bridgeText').textContent = st.text;
@@ -210,7 +210,7 @@ async function runCommand(type, label, data) {
     await new Promise(r => setTimeout(r, 4000));
     const r = await save({ op: 'result', id });
     if (r.done) {
-      if (r.result.ok) toast((label || 'Komut') + ' tamam ✓', 'ok'); else toast('Hata: ' + r.result.error, 'bad', 8000);
+      if (r.result.ok) toast((label || 'Komut') + ' tamam', 'ok'); else toast('Hata: ' + r.result.error, 'bad', 8000);
       return r.result;
     }
   }
@@ -222,7 +222,7 @@ $('#syncBtn').onclick = async () => {
   const b = $('#syncBtn'); b.disabled = true;
   try {
     const r = await runCommand('sync', 'Cihazdan çekme');
-    if (r && r.ok) { toast(r.data && r.data.added ? r.data.added + ' yeni kayıt geldi ✓' : 'Yeni kayıt yok ✓', 'ok'); }
+    if (r && r.ok) { toast(r.data && r.data.added ? r.data.added + ' yeni kayıt geldi' : 'Yeni kayıt yok', 'ok'); }
     await ensure(S.range.from, S.range.to, true); render();
   } catch (e) { toast(e.message, 'bad'); }
   b.disabled = false;
@@ -253,44 +253,51 @@ $('#dayPick').onchange = e => { S.day = e.target.value || todayStr(); render(); 
 $('#dayPrev').onclick = () => { S.day = addDays(S.day, -1); render(); };
 $('#dayNext').onclick = () => { S.day = addDays(S.day, 1); render(); };
 
+const SLOT_SHORT = ['Giriş', 'Çay', 'Dönüş', 'Öğle', 'Dönüş', 'Çay', 'Dönüş', 'Çıkış'];
 async function renderToday() {
   const d = S.day;
   await ensure(addDays(d, -1), addDays(d, 1));
   $('#dayPick').value = d;
-  $('#todayTitle').textContent = d === todayStr() ? 'Bugün · ' + trDateLong(d) : trDateLong(d);
+  $('#todayTitle').textContent = d === todayStr() ? 'Bugün, ' + trDateLong(d) : trDateLong(d);
   const g = groupLogs(); const now = new Date();
   const people = activePeople();
-  const rows = people.map(p => ({ p, c: dayCalc(p, d, (g[p.id] || {})[d], now) }));
+  const rows = people.map(p => { const pu = (g[p.id] || {})[d] || []; return { p, pu, c: dayCalc(p, d, pu, now), sl: slotDay(pu, d < todayStr(), p, d) }; });
   const unk = unknownIds().filter(u => g[u] && g[u][d]);
   const inside = rows.filter(x => x.c.inside).length;
   const came = rows.filter(x => x.c.count > 0).length;
   const late = rows.filter(x => x.c.late > 0).length;
   const absent = rows.filter(x => x.c.absent).length;
   const missing = rows.filter(x => x.c.missing).length;
-  $('#todayStats').innerHTML = `
-    <div class="stat ok"><b>${inside}</b><span>Şu an içeride</span></div>
-    <div class="stat or"><b>${came}<small class="muted" style="font-size:15px"> / ${people.length}</small></b><span>Gelen</span></div>
-    <div class="stat warn"><b>${late}</b><span>Geç kalan</span></div>
-    <div class="stat bad"><b>${absent}</b><span>Gelmeyen</span></div>
-    <div class="stat blue"><b>${missing}</b><span>Çıkış okutmayan</span></div>`;
+  const isToday = d === todayStr();
+  $('#todayStats').innerHTML = [
+    isToday ? `<span class="t-ok"><b>${inside}</b>içeride</span>` : '',
+    `<span><b>${came}</b>${people.length} kişiden geldi</span>`,
+    `<span class="t-warn"><b>${late}</b>geç kaldı</span>`,
+    `<span class="t-bad"><b>${absent}</b>gelmedi</span>`,
+    missing ? `<span><b>${missing}</b>çıkış okutmadı</span>` : '',
+  ].join('');
 
   const order = { 'İçeride': 0, 'Geç geldi': 1, 'Geç + erken': 1, 'Tam': 2, 'Erken çıktı': 2, 'Çıkış yok': 3, 'Tatil mesaisi': 4, 'Gelmedi': 5, 'Bekleniyor': 6, 'Tatil': 7 };
-  rows.sort((a, b) => (order[a.c.status] ?? 9) - (order[b.c.status] ?? 9));
-  let html = rows.map(({ p, c }) => {
-    let sub = '';
-    if (c.in) sub = 'Giriş ' + hm(c.in) + (c.out ? ' · Çıkış ' + hm(c.out) : '') + (c.worked ? ' · ' + dur(c.worked) : '');
-    if (c.late) sub += ' · ' + dur(c.late) + ' geç';
-    return `<div class="pitem"><div><div class="nm">${esc(p.name || 'No ' + p.id)}</div><div class="sub">${sub || (p.dept ? esc(p.dept) : '&nbsp;')}</div></div><span class="tag ${c.cls}">${esc(c.status || '—')}</span></div>`;
-  }).join('');
-  if (unk.length) html += unk.map(u => `<div class="pitem"><div><div class="nm">No ${u}</div><div class="sub">Personel listesinde yok · <a href="#people" style="color:var(--or2)">ekle</a></div></div><span class="tag mut">${g[u][d].length} okutma</span></div>`).join('');
-  if (!people.length && !unk.length) html = `<div class="empty">Personel listesi boş. <b>Personel</b> sekmesinden ekleyin.</div>`;
+  rows.sort((a, b) => (order[a.c.status] ?? 9) - (order[b.c.status] ?? 9) || (a.p.name || '').localeCompare(b.p.name || '', 'tr'));
+  const card = (name, sub, c, sl, n) => {
+    const slots = sl.s.map((t, i) => `<div class="slot ${t ? 'f' : ''} ${t && (i === 0 || i === 7) ? 'io' : ''}"><em>${SLOT_SHORT[i]}</em><b>${t ? hm(t) : ''}</b></div>`).join('');
+    const meta = [`<span class="st ${c.cls}">${esc(c.status || 'Kayıt yok')}</span>`];
+    if (c.late) meta.push(`<span>${dur(c.late)} geç</span>`);
+    if (sl.net) meta.push(`<span>Net çalışma <b>${durHM(sl.net)}</b></span>`);
+    if (sl.brk) meta.push(`<span>Mola <b>${durHM(sl.brk)}</b></span>`);
+    if (n) meta.push(`<span>${n} okutma</span>`);
+    return `<div class="tcard s-${c.cls}"><div class="who"><b>${esc(name)}</b><small>${sub}</small></div><div class="slots">${slots}</div><div class="meta">${meta.join('')}</div></div>`;
+  };
+  let html = rows.map(({ p, pu, c, sl }) => card(p.name || 'No ' + p.id, esc(p.dept || 'Personel no ' + p.id), c, sl, pu.length)).join('');
+  if (unk.length) html += unk.map(u => card('No ' + u, 'Listede yok, <a href="#people">personele ekleyin</a>', { cls: 'mut', status: 'Tanımsız kişi' }, slotDay(g[u][d], d < todayStr(), null, d), g[u][d].length)).join('');
+  if (!people.length && !unk.length) html = `<div class="panel empty">Personel listesi boş. Personel sayfasında "Cihazdan kişileri getir" ile başlayın.</div>`;
   $('#todayPeople').innerHTML = html;
 
   const feed = [];
   for (const u in g) if (g[u][d]) for (const l of g[u][d]) feed.push(l);
   feed.sort((a, b) => (a.t > b.t ? -1 : 1));
-  $('#todayFeed').innerHTML = feed.length ? feed.slice(0, 60).map(l => `<div class="fitem"><span class="tm">${hm(l.t)}</span><span style="flex:1">${esc(pname(l.u))}</span><span class="tag ${l.dir === 'G' ? 'ok' : 'or'}">${l.dir === 'G' ? 'Giriş' : 'Çıkış'}</span></div>`).join('')
-    : '<div class="empty">Bu gün için hareket yok.</div>';
+  $('#todayFeed').innerHTML = feed.length ? feed.slice(0, 60).map(l => `<div class="fitem"><span class="tm">${hm(l.t)}</span><span>${esc(pname(l.u))}</span><span class="tag ${l.dir === 'G' ? 'ok' : 'mut'}">${l.dir === 'G' ? 'Giriş' : 'Çıkış'}</span></div>`).join('')
+    : '<div class="empty">Bu gün okutma yok.</div>';
 }
 
 /* ========= HAREKETLER ========= */
@@ -339,7 +346,7 @@ async function renderLogs() {
   $('#logsEmpty').classList.toggle('hidden', list.length > 0);
   $$('#logsTbl [data-del]').forEach(b => b.onclick = async () => {
     const [u, t] = b.dataset.del.split('|');
-    if (!(await confirmBox('Kaydı sil', `${esc(pname(u))} · ${trDate(t.slice(0, 10))} ${t.slice(11, 16)} kaydı silinsin mi?`, 'Sil', true))) return;
+    if (!(await confirmBox('Kaydı sil', `${esc(pname(u))}, ${trDate(t.slice(0, 10))} ${t.slice(11, 16)} kaydı silinsin mi?`, 'Sil', true))) return;
     try { await save({ op: 'deleteLog', u, t }); S.logs = S.logs.filter(l => !(l.u === Number(u) && l.t === t)); toast('Silindi', 'ok'); renderLogs(); }
     catch (e) { toast(e.message, 'bad'); }
   });
@@ -359,7 +366,7 @@ $('#addLogBtn').onclick = () => {
     if (!u || !$('#mD').value || !$('#mT').value) return toast('Tüm alanları doldurun', 'bad');
     try {
       await save({ op: 'addLog', u, t, n: $('#mN').value });
-      S.logs.push({ u: Number(u), t, s: 'M', n: $('#mN').value }); closeModal(); toast('Kayıt eklendi ✓', 'ok'); render();
+      S.logs.push({ u: Number(u), t, s: 'M', n: $('#mN').value }); closeModal(); toast('Kayıt eklendi', 'ok'); render();
     } catch (e) { toast(e.message, 'bad'); }
   };
 };
@@ -425,8 +432,8 @@ async function renderReport() {
     html += `<tr class="click" data-u="${p.id}"><td><b>${esc(p.name || 'No ' + p.id)}</b> <span class="muted small">${p.id}</span></td>
       <td class="r">${sum.days}${sum.holidayDays ? ` <span class="muted small">(${sum.holidayDays} tatil)</span>` : ''}</td>
       <td class="r">${durHM(sum.worked)}</td><td class="r">${sum.ot ? '<b style="color:var(--blue)">' + durHM(sum.ot) + '</b>' : '–'}</td>
-      <td class="r">${sum.lateN ? `<span style="color:var(--warn)">${sum.lateN} kez · ${dur(sum.late)}</span>` : '–'}</td>
-      <td class="r hide-sm">${sum.earlyN ? `${sum.earlyN} kez · ${dur(sum.early)}` : '–'}</td>
+      <td class="r">${sum.lateN ? `<span style="color:var(--warn)">${sum.lateN} kez, ${dur(sum.late)}</span>` : '–'}</td>
+      <td class="r hide-sm">${sum.earlyN ? `${sum.earlyN} kez, ${dur(sum.early)}` : '–'}</td>
       <td class="r">${sum.absent ? `<span style="color:var(--bad)">${sum.absent}</span>` : '–'}</td>
       <td class="r hide-sm">${sum.missing || '–'}</td></tr>`;
   }
@@ -441,7 +448,7 @@ async function renderReport() {
 }
 function detailTable({ p, rows }) {
   const sh = shiftOf(p);
-  return `<div class="card nopad"><div style="padding:14px 16px 4px" class="rep-head"><h3>${esc(p.name || 'No ' + p.id)} · günlük detay</h3><span class="muted small">Vardiya ${sh.start}–${sh.end}, mola ${sh.brk} dk</span></div>
+  return `<div class="card nopad"><div style="padding:14px 16px 4px" class="rep-head"><h3>${esc(p.name || 'No ' + p.id)}, günlük detay</h3><span class="muted small">Vardiya ${sh.start}–${sh.end}, mola ${sh.brk} dk</span></div>
   <table class="tbl"><thead><tr><th>Tarih</th><th>Giriş</th><th>Çıkış</th><th class="r">Çalışma</th><th class="r">Geç</th><th class="r hide-sm">Erken</th><th class="r">Mesai</th><th>Durum</th></tr></thead><tbody>
   ${rows.filter(r => r.status || r.count).map(r => `<tr><td>${trDate(r.date)} <span class="muted small">${DAYS[r.dow]}</span></td>
     <td>${r.in ? hm(r.in) : '–'}</td><td>${r.out ? hm(r.out) : '–'}</td><td class="r">${r.worked ? durHM(r.worked) : '–'}</td>
@@ -513,7 +520,7 @@ function editPerson(p, isNew) {
       workDays: JSON.stringify(chosen) === JSON.stringify(generic) ? null : chosen,
     };
     const list = S.personnel.filter(x => Number(x.id) !== id); list.push(np);
-    try { await save({ op: 'personnel', personnel: list }); S.personnel = list; closeModal(); toast('Kaydedildi ✓', 'ok'); render(); }
+    try { await save({ op: 'personnel', personnel: list }); S.personnel = list; closeModal(); toast('Kaydedildi', 'ok'); render(); }
     catch (e) { toast(e.message, 'bad'); }
   };
   const del = $('#pDel');
@@ -572,7 +579,7 @@ $('#saveSettings').onclick = async () => {
     breaks: { tea1: $('#sT1').value || '10:00', tea1End: $('#sT1e').value || '10:15', lunch: $('#sL').value || '12:30', lunchEnd: $('#sLe').value || '13:15', tea2: $('#sT2').value || '15:30', tea2End: $('#sT2e').value || '15:45' },
   });
   const settings = { companyName: $('#sCompany').value.trim(), syncMinutes: Number($('#sSync').value) || 5, rules };
-  try { await save({ op: 'settings', settings }); S.settings = Object.assign(S.settings, settings); renderHeader(); toast('Ayarlar kaydedildi ✓', 'ok'); }
+  try { await save({ op: 'settings', settings }); S.settings = Object.assign(S.settings, settings); renderHeader(); toast('Ayarlar kaydedildi', 'ok'); }
   catch (e) { toast(e.message, 'bad'); }
 };
 $$('[data-cmd]').forEach(b => b.onclick = async () => {
@@ -593,7 +600,7 @@ $$('[data-cmd]').forEach(b => b.onclick = async () => {
   } catch (e) { toast(e.message, 'bad'); }
   b.disabled = false;
 });
-$('#copyCfg').onclick = () => { navigator.clipboard.writeText($('#cfgJson').textContent).then(() => toast('Kopyalandı ✓', 'ok')); };
+$('#copyCfg').onclick = () => { navigator.clipboard.writeText($('#cfgJson').textContent).then(() => toast('Kopyalandı', 'ok')); };
 $('#newKey').onclick = async () => {
   if (!(await confirmBox('Yeni köprü anahtarı', 'Eski anahtar geçersiz olur. Bilgisayardaki ayar.json dosyasını yeni anahtarla güncellemeniz gerekir.', 'Üret', true))) return;
   try { const r = await save({ op: 'newBridgeKey' }); S.bridgeKey = r.bridgeKey; renderSettings(); toast('Yeni anahtar üretildi', 'ok'); } catch (e) { toast(e.message, 'bad'); }
@@ -601,7 +608,7 @@ $('#newKey').onclick = async () => {
 $('#pwChange').onclick = async () => {
   try {
     const r = await api('/api/login', { op: 'change', password: $('#pwOld').value, newPassword: $('#pwNew').value });
-    TOKEN = r.token; localStorage.setItem('pdks_token', TOKEN); $('#pwOld').value = $('#pwNew').value = ''; toast('Şifre değiştirildi ✓', 'ok');
+    TOKEN = r.token; localStorage.setItem('pdks_token', TOKEN); $('#pwOld').value = $('#pwNew').value = ''; toast('Şifre değiştirildi', 'ok');
   } catch (e) { toast(e.message, 'bad'); }
 };
 $('#logout').onclick = () => { localStorage.removeItem('pdks_token'); TOKEN = ''; showLogin(false); };
@@ -785,7 +792,7 @@ function showReport(title, html) {
     ov.style.cssText = 'position:fixed;inset:0;z-index:100;background:#0b1220;display:flex;flex-direction:column';
     ov.innerHTML = '<div style="display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #243352;flex-wrap:wrap"><button class="btn primary" id="repOvPrint">📄 PDF olarak kaydet / Yazdır</button><button class="btn ghost" id="repOvClose">✕ Kapat</button><span class="muted small">Yazdır penceresinde hedef olarak "PDF olarak kaydet"i seçin.</span></div><iframe id="repOvFrame" style="flex:1;border:0;background:#e9ecf1;width:100%"></iframe>';
     document.body.appendChild(ov);
-    ov.querySelector('#repOvClose').onclick = () => { ov.style.display = 'none'; document.title = (S.settings.companyName || 'Personel Takip') + ' · PDKS'; };
+    ov.querySelector('#repOvClose').onclick = () => { ov.style.display = 'none'; document.title = (S.settings.companyName || 'Özkaya') + ' personel takip'; };
     ov.querySelector('#repOvPrint').onclick = () => { const f = ov.querySelector('#repOvFrame'); f.contentWindow.focus(); f.contentWindow.print(); };
   }
   ov.style.display = 'flex';
@@ -821,7 +828,7 @@ const asciiUpper = x => trUpper(x).replace(/İ/g, 'I').replace(/Ş/g, 'S').repla
 $('#upperNames').onclick = async () => {
   if (!(await confirmBox('İsimleri büyük harf yap', 'Sitedeki tüm personel isimleri BÜYÜK HARF yapılacak (ör. "Sezen Özdemir" → "SEZEN ÖZDEMİR").', 'Yap'))) return;
   const list = S.personnel.map(p => Object.assign({}, p, { name: trUpper(p.name) }));
-  try { await save({ op: 'personnel', personnel: list }); S.personnel = list; toast('İsimler büyük harf yapıldı ✓', 'ok'); render(); } catch (e) { toast(e.message, 'bad'); }
+  try { await save({ op: 'personnel', personnel: list }); S.personnel = list; toast('İsimler büyük harf yapıldı', 'ok'); render(); } catch (e) { toast(e.message, 'bad'); }
 };
 $('#pushNames').onclick = async () => {
   const people = S.personnel.filter(p => p.name);
@@ -830,7 +837,7 @@ $('#pushNames').onclick = async () => {
   if (!(await confirmBox('İsimleri cihaza yaz', `${data.length} kişinin ismi cihazdaki kayıtlarının üzerine yazılacak. Cihaz ekranında Türkçe harfler sorun çıkarmasın diye sade büyük harf gönderilir:<br><br>${data.map(x => x.id + ' → <b>' + esc(x.name) + '</b>').join('<br>')}<br><br>Parmak izleri ve kayıtlar etkilenmez.`, 'Cihaza yaz'))) return;
   try {
     const r = await runCommand('setnames', 'İsimleri cihaza yazma', data);
-    if (r && r.ok) toast(`${r.data.ok} isim cihaza yazıldı${r.data.fail ? ', ' + r.data.fail + ' tanesi yazılamadı' : ''} ✓`, r.data.fail ? 'bad' : 'ok', 7000);
+    if (r && r.ok) toast(`${r.data.ok} isim cihaza yazıldı${r.data.fail ? ', ' + r.data.fail + ' tanesi yazılamadı' : ''}`, r.data.fail ? 'bad' : 'ok', 7000);
   } catch (e) { toast(e.message, 'bad'); }
 };
 
@@ -860,6 +867,6 @@ $('#clrLogs').onclick = async () => {
     const r = await save({ op: 'clearLogs', from, to });
     S.logs = S.logs.filter(l => !(l.t.slice(0, 10) >= from && l.t.slice(0, 10) <= to));
     S.firstLog = undefined; await load(S.range.from, S.range.to);
-    toast(r.deleted + ' hareket silindi ✓', 'ok', 6000);
+    toast(r.deleted + ' hareket silindi', 'ok', 6000);
   } catch (e) { toast(e.message, 'bad'); }
 };

@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1628">
-<title>PDKS · Personel Takip</title>
+<meta name="theme-color" content="#3a1c1e">
+<title>Özkaya personel takip</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -14,8 +16,8 @@
 <!-- Giriş -->
 <section id="login" class="login hidden">
   <div class="login-card">
-    <div class="logo">⏱</div>
-    <h1>Personel Takip</h1>
+    <img class="login-logo" src="/logo.jpg" alt="Özkaya">
+    <h1>Personel devam takibi</h1>
     <p id="loginHint" class="muted">Panel şifresini girin</p>
     <form id="loginForm">
       <input id="loginPw" type="password" placeholder="Şifre" autocomplete="current-password" required>
@@ -27,26 +29,26 @@
 </section>
 
 <!-- Uygulama -->
-<div id="app" class="hidden">
-  <header class="top">
-    <div class="brand">
-      <span class="logo sm">⏱</span>
-      <div>
-        <div class="brand-name" id="brandName">Personel Takip</div>
-        <div class="bridge" id="bridgePill"><span class="dot"></span><span id="bridgeText">…</span></div>
-      </div>
+<div id="app" class="shell hidden">
+  <aside class="side">
+    <div class="side-brand">
+      <img src="/logo.jpg" alt="Özkaya">
+      <span class="brand-name" id="brandName">Personel takip</span>
     </div>
-    <button class="btn primary" id="syncBtn" title="Cihazdan şimdi çek">⟳ <span class="hide-sm">Şimdi çek</span></button>
-  </header>
+    <nav class="tabs" id="tabs">
+      <button data-tab="today" class="active"><span>Bugün</span></button>
+      <button data-tab="logs"><span>Hareketler</span></button>
+      <button data-tab="report"><span>Puantaj</span></button>
+      <button data-tab="people"><span>Personel</span></button>
+      <button data-tab="settings"><span>Ayarlar</span></button>
+    </nav>
+    <div class="side-foot">
+      <div class="bridge" id="bridgePill"><span class="dot"></span><span id="bridgeText">…</span></div>
+      <button class="btn primary wide" id="syncBtn" title="Cihazdan şimdi çek">Cihazdan şimdi çek</button>
+    </div>
+  </aside>
 
-  <nav class="tabs" id="tabs">
-    <button data-tab="today" class="active"><i>◉</i><span>Bugün</span></button>
-    <button data-tab="logs"><i>☰</i><span>Hareketler</span></button>
-    <button data-tab="report"><i>▦</i><span>Puantaj</span></button>
-    <button data-tab="people"><i>☺</i><span>Personel</span></button>
-    <button data-tab="settings"><i>⚙</i><span>Ayarlar</span></button>
-  </nav>
-
+<div class="main">
   <main>
     <!-- BUGÜN -->
     <section id="tab-today" class="tab">
@@ -58,14 +60,11 @@
           <button class="btn ghost" id="dayNext">›</button>
         </div>
       </div>
-      <div class="stats" id="todayStats"></div>
-      <div class="grid2">
-        <div class="card">
-          <h3>Personel durumu</h3>
-          <div id="todayPeople" class="plist"></div>
-        </div>
-        <div class="card">
-          <h3>Son hareketler</h3>
+      <p class="tally" id="todayStats"></p>
+      <div class="today-grid">
+        <div id="todayPeople" class="rack"></div>
+        <div class="panel">
+          <h3>Son okutmalar</h3>
           <div id="todayFeed" class="feed"></div>
         </div>
       </div>
@@ -76,8 +75,8 @@
       <div class="row between wrap gap">
         <h2>Hareketler</h2>
         <div class="row gap wrap">
-          <button class="btn" id="addLogBtn">＋ Manuel kayıt</button>
-          <button class="btn ghost" id="logsCsv">⇩ Excel</button>
+          <button class="btn" id="addLogBtn">Manuel kayıt ekle</button>
+          <button class="btn ghost" id="logsCsv">Excel'e aktar</button>
         </div>
       </div>
       <div class="filters card">
@@ -105,8 +104,8 @@
       <div class="row between wrap gap">
         <h2>Puantaj</h2>
         <div class="row gap wrap">
-          <button class="btn primary" id="repPdf">📄 İmzalı devam raporu (her işçiye A4)</button>
-          <button class="btn ghost" id="repCsv">⇩ Excel</button>
+          <button class="btn primary" id="repPdf">İmzalı devam raporu</button>
+          <button class="btn ghost" id="repCsv">Excel'e aktar</button>
         </div>
       </div>
       <div class="filters card">
@@ -123,10 +122,10 @@
       <div class="row between wrap gap">
         <h2>Personel</h2>
         <div class="row gap wrap">
-          <button class="btn" id="pullUsers">⇣ Cihazdan kişileri getir</button>
-          <button class="btn" id="upperNames">AA İsimleri büyük harf yap</button>
-          <button class="btn" id="pushNames">⇡ İsimleri cihaza yaz</button>
-          <button class="btn primary" id="addPerson">＋ Personel ekle</button>
+          <button class="btn" id="pullUsers">Cihazdan kişileri getir</button>
+          <button class="btn" id="upperNames">İsimleri büyük harf yap</button>
+          <button class="btn" id="pushNames">İsimleri cihaza yaz</button>
+          <button class="btn primary" id="addPerson">Personel ekle</button>
         </div>
       </div>
       <div id="unknownBox"></div>
@@ -181,7 +180,7 @@
           <div class="card" style="background:var(--or-bg);border-color:var(--or);margin-bottom:12px">
             <b>Köprüyü başka bilgisayara kurmak için</b>
             <p class="small" style="margin:6px 0 10px">Cihazla aynı ağdaki Windows bilgisayarda bu siteye girip paketi indirin, klasöre çıkarın ve <b>kur.bat</b>'a çift tıklayın. Başka hiçbir şey gerekmez.</p>
-            <button class="btn primary" id="dlBridge">⇩ Köprü kurulum paketini indir</button>
+            <button class="btn primary" id="dlBridge">Kurulum paketini indir</button>
           </div>
           <div id="bridgeInfo" class="kv"></div>
           <div class="btns">
@@ -221,6 +220,7 @@
       </div>
     </section>
   </main>
+</div>
 </div>
 
 <!-- Pencere -->
