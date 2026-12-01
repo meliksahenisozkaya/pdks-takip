@@ -5,16 +5,18 @@ echo.
 echo  PDKS Kopru kuruluyor...
 echo.
 if not exist "ayar.json" (
-  echo  HATA: ayar.json yok. Siteden Ayarlar ^> Kopru bolumundeki bilgileri ayar.json dosyasina yazin.
+  echo  HATA: ayar.json yok. Paketi siteden Ayarlar bolumunden indirin.
   pause
   exit /b 1
 )
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup')+'\PDKS Kopru.lnk'); $s.TargetPath='wscript.exe'; $s.Arguments='"%~dp0baslat.vbs"'; $s.WorkingDirectory='%~dp0'; $s.Save()"
+rem Baslangic kisayolu dogrudan baslat.vbs dosyasini gosterir (klasor adindaki bosluk sorun olmasin)
+set "KOPRU_DIR=%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=$env:KOPRU_DIR; $s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup')+'\PDKS Kopru.lnk'); $s.TargetPath=(Join-Path $d 'baslat.vbs'); $s.Arguments=''; $s.WorkingDirectory=$d; $s.Save()"
 echo  - Bilgisayar acilinca otomatik baslayacak.
 echo  - Simdi cihaz testi yapiliyor...
 echo.
 "%SystemRoot%\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0kopru.ps1" -test -goster
 echo.
-wscript.exe "%~dp0baslat.vbs"
+start "" "%~dp0baslat.vbs"
 echo  Kopru arka planda calisiyor. Bu pencereyi kapatabilirsiniz.
 pause
