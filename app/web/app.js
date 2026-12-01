@@ -934,12 +934,13 @@ setInterval(checkUpdate, 30 * 60 * 1000);
 
 /* ========= Tema ========= */
 const THEMES = {
+  isik: { name: 'Işıltı', side: '#07090f', bg: '#0a0d16', card: '#151a27', line: '#3a3f73', or: '#f0782a', dark: true },
   komur: { name: 'Kömür', side: '#0f1011', bg: '#141517', card: '#1c1e21', line: '#3a3e43', or: '#e8692f', dark: true },
   gece: { name: 'Gece mavisi', side: '#0b1220', bg: '#0f1828', card: '#152035', line: '#33456a', or: '#f28b3c', dark: true },
   acik: { name: 'Açık', side: '#3a1c1e', bg: '#f2f2f0', card: '#ffffff', line: '#d3cfca', or: '#e2632a', dark: false },
 };
 function applyTheme(t) {
-  if (!THEMES[t]) t = 'komur';
+  if (!THEMES[t]) t = 'isik';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('pdks_theme', t); } catch { }
   const th = THEMES[t];
@@ -947,9 +948,9 @@ function applyTheme(t) {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = th.side;
 }
 function renderThemePick() {
-  const cur = document.documentElement.dataset.theme || 'komur';
+  const cur = document.documentElement.dataset.theme || 'isik';
   $('#themePick').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="theme-opt ${k === cur ? 'on' : ''}" data-theme-opt="${k}">
-    <span class="pv" style="background:${t.bg}"><i style="background:${t.side}"></i><span><b style="background:${t.or};width:45%"></b><b style="background:${t.card};border:1px solid ${t.line}"></b><b style="background:${t.card};border:1px solid ${t.line};width:70%"></b></span></span>
+    <span class="pv" style="background:${k === 'isik' ? 'radial-gradient(120% 90% at 0% 0%, rgba(240,120,42,.35), transparent 55%), radial-gradient(120% 90% at 100% 100%, rgba(70,100,220,.35), transparent 60%), ' + t.bg : t.bg}"><i style="background:${t.side}"></i><span><b style="background:${t.or};width:45%"></b><b style="background:${t.card};border:1px solid ${t.line}"></b><b style="background:${t.card};border:1px solid ${t.line};width:70%"></b></span></span>
     <em>${t.name}${k === cur ? ' (seçili)' : ''}</em></button>`).join('');
   $$('[data-theme-opt]').forEach(b => b.onclick = async () => {
     const t = b.dataset.themeOpt; applyTheme(t); renderThemePick();
@@ -957,7 +958,7 @@ function renderThemePick() {
     try { await save({ op: 'settings', settings: { companyName: S.settings.companyName, syncMinutes: S.settings.syncMinutes, rules: S.settings.rules, device: S.settings.device, theme: t } }); } catch { }
   });
 }
-try { applyTheme(localStorage.getItem('pdks_theme') || 'komur'); } catch { applyTheme('komur'); }
+try { applyTheme(localStorage.getItem('pdks_theme') || 'isik'); } catch { applyTheme('isik'); }
 
 /* ========= Dönemler (yıllar) ========= */
 function isClosedYear(y) { return (S.closedPeriods || []).map(Number).includes(Number(y)); }
