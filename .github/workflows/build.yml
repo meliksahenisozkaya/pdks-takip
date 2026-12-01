@@ -1,0 +1,48 @@
+name: Masaustu programini derle
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Surum numarasi
+        id: v
+        shell: pwsh
+        run: echo "ver=1.0.${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+      - name: Derle
+        shell: pwsh
+        run: dotnet build app/OzkayaPDKS.csproj -c Release -p:Version=${{ steps.v.outputs.ver }}
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          $env:APP_VERSION = "${{ steps.v.outputs.ver }}"
+          & $iscc app\setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Dosyalari yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ozkaya-PDKS-Kurulum
+          path: dist/Ozkaya-PDKS-Kurulum.exe
+
+      - name: Surum yayinla
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v${{ steps.v.outputs.ver }}"
+          gh release create $tag dist/Ozkaya-PDKS-Kurulum.exe --title "Özkaya Personel Takip $tag" --notes "Kurulum dosyası: Ozkaya-PDKS-Kurulum.exe"

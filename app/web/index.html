@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#24110f">
+<title>Özkaya Personel Takip</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Giriş -->
+<section id="login" class="login hidden">
+  <div class="login-card">
+    <img class="login-logo" src="/logo.jpg" alt="Özkaya">
+    <h1>Personel devam takibi</h1>
+    <p id="loginHint" class="muted">Panel şifresini girin</p>
+    <form id="loginForm">
+      <input id="loginPw" type="password" placeholder="Şifre" autocomplete="current-password" required>
+      <input id="loginPw2" type="password" placeholder="Şifre (tekrar)" class="hidden" autocomplete="new-password">
+      <button class="btn primary wide" type="submit" id="loginBtn">Giriş</button>
+    </form>
+    <p id="loginErr" class="err"></p>
+  </div>
+</section>
+
+<!-- Uygulama -->
+<div id="app" class="shell hidden">
+  <aside class="side">
+    <div class="side-brand">
+      <img src="/logo.jpg" alt="Özkaya">
+      <span class="brand-name" id="brandName">Personel takip</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="today" class="active"><span>Bugün</span></button>
+      <button data-tab="logs"><span>Hareketler</span></button>
+      <button data-tab="report"><span>Puantaj</span></button>
+      <button data-tab="people"><span>Personel</span></button>
+      <button data-tab="settings"><span>Ayarlar</span></button>
+    </nav>
+    <div class="side-foot">
+      <button class="btn primary wide" id="syncBtn" title="Cihazdan şimdi çek">Cihazdan şimdi çek</button>
+      <div class="bridge" id="bridgePill"><span class="dot"></span><span id="bridgeText">…</span></div>
+    </div>
+  </aside>
+
+<div class="main">
+  <main>
+    <!-- BUGÜN -->
+    <section id="tab-today" class="tab">
+      <div class="row between wrap gap">
+        <h2 id="todayTitle">Bugün</h2>
+        <div class="row gap">
+          <button class="btn ghost" id="dayPrev">‹</button>
+          <input type="date" id="dayPick">
+          <button class="btn ghost" id="dayNext">›</button>
+        </div>
+      </div>
+      <p class="tally" id="todayStats"></p>
+      <div class="today-grid">
+        <div id="todayPeople" class="rack"></div>
+        <div class="panel">
+          <h3>Son okutmalar</h3>
+          <div id="todayFeed" class="feed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HAREKETLER -->
+    <section id="tab-logs" class="tab hidden">
+      <div class="row between wrap gap">
+        <h2>Hareketler</h2>
+        <div class="row gap wrap">
+          <button class="btn" id="addLogBtn">Manuel kayıt ekle</button>
+          <button class="btn ghost" id="logsCsv">Excel'e aktar</button>
+        </div>
+      </div>
+      <div class="filters card">
+        <label>Başlangıç<input type="date" id="logFrom"></label>
+        <label>Bitiş<input type="date" id="logTo"></label>
+        <label>Personel<select id="logUser"></select></label>
+        <div class="quick">
+          <button class="chip" data-range="today">Bugün</button>
+          <button class="chip" data-range="week">Bu hafta</button>
+          <button class="chip" data-range="month">Bu ay</button>
+          <button class="chip" data-range="lastmonth">Geçen ay</button>
+        </div>
+      </div>
+      <div class="card nopad">
+        <table class="tbl" id="logsTbl">
+          <thead><tr><th>Tarih</th><th>Saat</th><th>Personel</th><th>Yön</th><th class="hide-sm">Kaynak</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty hidden" id="logsEmpty">Bu aralıkta kayıt yok.</div>
+      </div>
+    </section>
+
+    <!-- PUANTAJ -->
+    <section id="tab-report" class="tab hidden">
+      <div class="row between wrap gap">
+        <h2>Puantaj</h2>
+        <div class="row gap wrap">
+          <button class="btn primary" id="repPdf">İmzalı devam raporu</button>
+          <button class="btn ghost" id="repCsv">Excel'e aktar</button>
+        </div>
+      </div>
+      <div class="filters card">
+        <label>Ay<input type="month" id="repMonth"></label>
+        <label>Başlangıç<input type="date" id="repFrom"></label>
+        <label>Bitiş<input type="date" id="repTo"></label>
+        <label>Personel<select id="repUser"></select></label>
+      </div>
+      <div id="repOut"></div>
+    </section>
+
+    <!-- PERSONEL -->
+    <section id="tab-people" class="tab hidden">
+      <div class="row between wrap gap">
+        <h2>Personel</h2>
+        <div class="row gap wrap">
+          <button class="btn" id="pullUsers">Cihazdan kişileri getir</button>
+          <button class="btn" id="upperNames">İsimleri büyük harf yap</button>
+          <button class="btn" id="pushNames">İsimleri cihaza yaz</button>
+          <button class="btn primary" id="addPerson">Personel ekle</button>
+        </div>
+      </div>
+      <div id="unknownBox"></div>
+      <div class="card nopad">
+        <table class="tbl" id="peopleTbl">
+          <thead><tr><th>No</th><th>Ad Soyad</th><th class="hide-sm">Bölüm</th><th class="hide-sm">Vardiya</th><th>Durum</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty hidden" id="peopleEmpty">Henüz personel yok. "Cihazdan kişileri getir" ile cihazdaki kayıtlı kişileri alabilirsiniz.</div>
+      </div>
+    </section>
+
+    <!-- AYARLAR -->
+    <section id="tab-settings" class="tab hidden">
+      <h2>Ayarlar</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Çalışma kuralları</h3>
+          <div class="form">
+            <label>Firma adı<input id="sCompany" placeholder="Örn. Özkaya Gıda"></label>
+            <div class="two">
+              <label>Mesai başlangıç<input type="time" id="sStart"></label>
+              <label>Mesai bitiş<input type="time" id="sEnd"></label>
+            </div>
+            <div class="two">
+              <label>Mola / yemek (dk)<input type="number" id="sBreak" min="0" max="240"></label>
+              <label>Fazla mesai en az (dk)<input type="number" id="sMinOt" min="0" max="240"></label>
+            </div>
+            <div class="two">
+              <label>Geç kalma toleransı (dk)<input type="number" id="sLateTol" min="0" max="120"></label>
+              <label>Erken çıkış toleransı (dk)<input type="number" id="sEarlyTol" min="0" max="120"></label>
+            </div>
+            <label>Çalışma günleri</label>
+            <div class="days" id="sDays"></div>
+            <label>Mola saatleri (aylık devam raporunda okutmaları yerleştirmek için)</label>
+            <div class="two">
+              <label>1. çay başlangıç<input type="time" id="sT1"></label><label>1. çay bitiş<input type="time" id="sT1e"></label>
+              <label>Öğle başlangıç<input type="time" id="sL"></label><label>Öğle bitiş<input type="time" id="sLe"></label>
+              <label>2. çay başlangıç<input type="time" id="sT2"></label><label>2. çay bitiş<input type="time" id="sT2e"></label>
+            </div>
+            <div class="two">
+              <label>Gün başlangıcı (saat)<input type="number" id="sDayStart" min="0" max="12" title="Bu saatten önceki okutmalar bir önceki güne sayılır (gece vardiyası)"></label>
+              <label>Çift okutma (dk)<input type="number" id="sDup" min="0" max="30" title="Aynı kişinin bu süre içindeki tekrar okutmaları tek sayılır"></label>
+            </div>
+            <label>Cihazdan çekme aralığı (dk)<input type="number" id="sSync" min="1" max="120"></label>
+            <button class="btn primary" id="saveSettings">Kaydet</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Cihaz</h3>
+          <div class="form">
+            <div class="two">
+              <label>Cihaz IP adresi<input id="dIp" placeholder="192.168.2.225"></label>
+              <label>Port<input type="number" id="dPort" min="1" max="65535"></label>
+              <label>Makine no<input type="number" id="dMachine" min="1" max="255"></label>
+              <label>Cihaz şifresi<input type="number" id="dPw" min="0"></label>
+            </div>
+            <button class="btn" id="saveDevice">Cihaz ayarlarını kaydet</button>
+          </div>
+          <div id="bridgeInfo" class="kv mt"></div>
+          <div class="btns">
+            <button class="btn" data-cmd="test">Bağlantı testi</button>
+            <button class="btn" data-cmd="time">Cihaz saatini düzelt</button>
+            <button class="btn" data-cmd="reimport">Eski impro kayıtlarını aktar</button>
+            <button class="btn danger" data-cmd="clear">Cihaz hafızasını temizle</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Yedekleme</h3>
+          <p class="small" style="margin-top:0">Veriler sadece bu bilgisayarda durur. Her ayın başında bir yedeği <b>USB belleğe veya başka bir diske</b> kaydetmek zorunludur; program yedek alınana kadar açılmaz. Ayrıca her gün bilgisayarın içine otomatik bir yedek alınır.</p>
+          <div id="backupInfo" class="kv"></div>
+          <div class="btns">
+            <button class="btn primary" id="bkSave">Şimdi yedek al</button>
+            <button class="btn" id="bkRestore">Yedekten geri yükle</button>
+            <button class="btn ghost" id="bkOpen">Veri klasörünü aç</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Hareketleri sil</h3>
+          <p class="muted small" style="margin-top:0">Deneme okutmalarını veya hatalı kayıtları buradan silebilirsiniz. Cihaz hafızasını temizlemek programdaki kayıtları silmez. Bu işlem geri alınamaz.</p>
+          <div class="form">
+            <div class="two"><label>Başlangıç<input type="date" id="clrFrom"></label><label>Bitiş<input type="date" id="clrTo"></label></div>
+            <button class="btn danger" id="clrLogs">Bu aralıktaki hareketleri sil</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</div>
+
+<!-- Pencere -->
+<div id="modal" class="modal hidden"><div class="modal-card"><div id="modalBody"></div></div></div>
+<div id="toast" class="toast hidden"></div>
+<div id="bkGate" class="gate hidden">
+  <div class="gate-card">
+    <img src="/logo.jpg" alt="Özkaya" class="gate-logo">
+    <h2>Aylık yedek zamanı</h2>
+    <p>Yeni ay başladı. Devam etmeden önce kayıtların yedeğini <b>USB belleğe veya başka bir diske</b> kaydedin. Bilgisayar bozulursa kayıtlarınız bu yedekle kurtarılır.</p>
+    <p class="muted small" id="bkGateLast"></p>
+    <button class="btn primary wide" id="bkGateBtn">Yedeği kaydet</button>
+    <p class="err" id="bkGateErr"></p>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
