@@ -35,6 +35,10 @@
       <img src="/logo.jpg" alt="Özkaya">
       <span class="brand-name" id="brandName">Personel takip</span>
     </div>
+    <label class="period">Dönem
+      <select id="periodSel"></select>
+      <span class="period-note hidden" id="periodNote">Kapalı dönem, sadece görüntüleme</span>
+    </label>
     <nav class="tabs" id="tabs">
       <button data-tab="today" class="active"><span>Bugün</span></button>
       <button data-tab="logs"><span>Hareketler</span></button>
@@ -231,8 +235,8 @@
 <div id="bkGate" class="gate hidden">
   <div class="gate-card">
     <img src="/logo.jpg" alt="Özkaya" class="gate-logo">
-    <h2>Aylık yedek zamanı</h2>
-    <p>Yeni ay başladı. Devam etmeden önce kayıtların yedeğini <b>USB belleğe veya başka bir diske</b> kaydedin. Bilgisayar bozulursa kayıtlarınız bu yedekle kurtarılır.</p>
+    <h2 id="bkGateTitle">Aylık yedek zamanı</h2>
+    <p id="bkGateText">Yeni ay başladı. Devam etmeden önce kayıtların yedeğini <b>USB belleğe veya başka bir diske</b> kaydedin. Bilgisayar bozulursa kayıtlarınız bu yedekle kurtarılır.</p>
     <p class="muted small" id="bkGateLast"></p>
     <button class="btn primary wide" id="bkGateBtn">Yedeği kaydet</button>
     <p class="err" id="bkGateErr"></p>

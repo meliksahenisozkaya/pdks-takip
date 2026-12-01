@@ -48,8 +48,50 @@ namespace OzkayaPDKS
                 Personnel = ReadJ(P("personel.json")) as JArray ?? new JArray();
                 State = ReadJ(P("durum.json")) as JObject ?? new JObject();
                 Logs.Clear();
-                var lj = ReadJ(P("hareketler.json")) as JObject;
-                if (lj != null) foreach (var kv in lj) if (kv.Value is JObject o) Logs[kv.Key] = o;
+                Directory.CreateDirectory(P("hareketler"));
+                foreach (var f in Directory.GetFiles(P("hareketler"), "*.json"))
+                {
+                    var yj = ReadJ(f) as JObject;
+                    if (yj != null) foreach (var kv in yj) if (kv.Value is JObject o) Logs[kv.Key] = o;
+                }
+                // Eski sürüm: tüm hareketler tek dosyadaydı -> yıllara böl
+                if (File.Exists(P("hareketler.json")))
+                {
+                    var lj = ReadJ(P("hareketler.json")) as JObject;
+                    if (lj != null) foreach (var kv in lj) if (kv.Value is JObject o && !Logs.ContainsKey(kv.Key)) Logs[kv.Key] = o;
+                    SaveLogs();
+                    try { File.Move(P("hareketler.json"), P("hareketler.json.eski")); } catch { }
+                }
+                if (State["period"] == null) { State["period"] = DateTime.Now.Year; WriteJ(P("durum.json"), State); }
+                if (!(State["closedPeriods"] is JArray)) State["closedPeriods"] = new JArray();
+            }
+        }
+
+        // ---- Dönemler (yıllar) ----
+        public static int Period { get { return (int?)State["period"] ?? DateTime.Now.Year; } }
+        public static bool IsClosed(int year)
+        {
+            foreach (var x in (JArray)State["closedPeriods"] ?? new JArray()) if ((int)x == year) return true;
+            return false;
+        }
+        public static bool IsClosedDate(string t) { return t != null && t.Length >= 4 && int.TryParse(t.Substring(0, 4), out int y) && IsClosed(y); }
+        public static bool YearEndNeeded() { return DateTime.Now.Year > Period; }
+        public static List<int> Periods()
+        {
+            var set = new SortedSet<int> { Period };
+            lock (Lock) foreach (var k in Logs.Keys) { var t = k.Split('|'); if (t.Length > 1 && int.TryParse(t[1].Substring(0, 4), out int y)) set.Add(y); }
+            return set.ToList();
+        }
+        // Yıl sonu: eski dönem(ler) kapanır, yeni yıl açılır. Kayıtlar silinmez, sadece değiştirilemez olur.
+        public static void CloseYear()
+        {
+            lock (Lock)
+            {
+                var closed = (JArray)State["closedPeriods"];
+                for (int y = Period; y < DateTime.Now.Year; y++) if (!IsClosed(y)) closed.Add(y);
+                State["period"] = DateTime.Now.Year;
+                State["lastYearClose"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                WriteJ(P("durum.json"), State);
             }
         }
 
@@ -75,9 +117,18 @@ namespace OzkayaPDKS
         {
             lock (Lock)
             {
-                var o = new JObject();
-                foreach (var kv in Logs.OrderBy(k => k.Key.Split('|')[1]).ThenBy(k => k.Key)) o[kv.Key] = kv.Value;
-                WriteJ(P("hareketler.json"), o);
+                Directory.CreateDirectory(P("hareketler"));
+                var years = new Dictionary<string, JObject>();
+                foreach (var kv in Logs.OrderBy(k => k.Key.Split('|')[1]).ThenBy(k => k.Key))
+                {
+                    string y = kv.Key.Split('|')[1].Substring(0, 4);
+                    if (!years.TryGetValue(y, out JObject o)) years[y] = o = new JObject();
+                    o[kv.Key] = kv.Value;
+                }
+                foreach (var kv in years) WriteJ(P("hareketler\\" + kv.Key + ".json"), kv.Value);
+                // tüm kayıtları silinmiş yıl dosyası kalmasın
+                foreach (var f in Directory.GetFiles(P("hareketler"), "*.json"))
+                    if (!years.ContainsKey(Path.GetFileNameWithoutExtension(f))) { try { File.Delete(f); } catch { } }
             }
         }
 
@@ -168,47 +219,61 @@ namespace OzkayaPDKS
         }
 
         // ---- Yedekleme ----
-        public static void WriteBackup(string zipPath)
+        public static void WriteBackup(string zipPath, int onlyYear = 0)
         {
             lock (Lock)
             {
-                SaveSettings(); SavePersonnel(); SaveLogs();
+                SaveSettings(); SavePersonnel(); SaveLogs(); SaveState();
                 string tmp = zipPath + ".tmp";
                 if (File.Exists(tmp)) File.Delete(tmp);
+                int count = 0;
                 using (var z = ZipFile.Open(tmp, ZipArchiveMode.Create))
                 {
-                    foreach (var n in new[] { "ayarlar.json", "personel.json", "hareketler.json" })
+                    foreach (var n in new[] { "ayarlar.json", "personel.json", "durum.json" })
                         if (File.Exists(P(n))) z.CreateEntryFromFile(P(n), n);
+                    foreach (var f in Directory.GetFiles(P("hareketler"), "*.json"))
+                    {
+                        string y = Path.GetFileNameWithoutExtension(f);
+                        if (onlyYear != 0 && y != onlyYear.ToString()) continue;
+                        z.CreateEntryFromFile(f, "hareketler/" + y + ".json");
+                    }
+                    foreach (var k in Logs.Keys) if (onlyYear == 0 || k.Split('|')[1].StartsWith(onlyYear + "-")) count++;
                     var info = z.CreateEntry("yedek-bilgisi.txt");
                     using (var w = new StreamWriter(info.Open(), Utf8))
-                        w.Write("Özkaya Personel Takip yedeği\r\nTarih: " + DateTime.Now.ToString("dd.MM.yyyy HH:mm") + "\r\nHareket sayısı: " + Logs.Count + "\r\nPersonel sayısı: " + Personnel.Count + "\r\n");
+                        w.Write("Özkaya Personel Takip yedeği\r\n" + (onlyYear != 0 ? "Dönem: " + onlyYear + " (yıllık dönem yedeği)\r\n" : "Tüm dönemler\r\n") +
+                            "Tarih: " + DateTime.Now.ToString("dd.MM.yyyy HH:mm") + "\r\nHareket sayısı: " + count + "\r\nPersonel sayısı: " + Personnel.Count + "\r\n");
                 }
                 if (File.Exists(zipPath)) File.Delete(zipPath);
                 File.Move(tmp, zipPath);
             }
         }
 
+        // Geri yükleme: yedekteki kayıtlar mevcutlarla birleştirilir (hiçbir kayıt silinmez); ayarlar ve personel yedekten gelir.
         public static void RestoreBackup(string zipPath)
         {
             lock (Lock)
             {
                 using (var z = ZipFile.OpenRead(zipPath))
                 {
-                    if (z.GetEntry("hareketler.json") == null) throw new Exception("Bu dosya geçerli bir Özkaya Personel Takip yedeği değil.");
-                    // Önce mevcut durumu otomatik yedeğe al
+                    var entries = z.Entries.Where(e => e.FullName == "hareketler.json" || (e.FullName.StartsWith("hareketler/") && e.FullName.EndsWith(".json"))).ToList();
+                    if (entries.Count == 0) throw new Exception("Bu dosya geçerli bir Özkaya Personel Takip yedeği değil.");
                     WriteBackup(P("otomatik-yedek\\geri-yukleme-oncesi-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"));
-                    foreach (var n in new[] { "ayarlar.json", "personel.json", "hareketler.json" })
+                    foreach (var e in entries)
+                    {
+                        string txt; using (var r = new StreamReader(e.Open(), Encoding.UTF8)) txt = r.ReadToEnd();
+                        var o = JObject.Parse(txt);
+                        foreach (var kv in o) if (kv.Value is JObject v) Logs[kv.Key] = v;
+                    }
+                    foreach (var n in new[] { "ayarlar.json", "personel.json" })
                     {
                         var e = z.GetEntry(n); if (e == null) continue;
-                        string tmp = P(n + ".geri");
-                        e.ExtractToFile(tmp, true);
-                        JToken.Parse(File.ReadAllText(tmp, Encoding.UTF8)); // geçerli mi
-                        File.Copy(tmp, P(n), true); File.Delete(tmp);
+                        string txt; using (var r = new StreamReader(e.Open(), Encoding.UTF8)) txt = r.ReadToEnd();
+                        var t = JToken.Parse(txt);
+                        if (n == "ayarlar.json" && t is JObject so) Settings = so;
+                        if (n == "personel.json" && t is JArray pa) Personnel = pa;
                     }
+                    SaveSettings(); SavePersonnel(); SaveLogs();
                 }
-                string month = (string)State["lastBackupMonth"];
-                Load(Dir);
-                if (month != null) { State["lastBackupMonth"] = month; SaveState(); }
             }
         }
 

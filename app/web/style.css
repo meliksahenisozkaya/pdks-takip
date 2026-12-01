@@ -239,3 +239,11 @@ details summary{cursor:pointer;color:var(--or2);font-weight:500}
 .theme-opt .pv span{display:flex;flex-direction:column;gap:5px;padding:9px}
 .theme-opt .pv b{display:block;height:7px;border-radius:2px}
 .theme-opt em{display:block;font-style:normal;font-size:13px;font-weight:600;padding:7px 9px;background:var(--yuz-2)}
+
+/* dönem seçici */
+.period{color:var(--side-tx);font-size:12.5px;margin:0 0 16px;gap:4px}
+.period select{background:var(--side-hover);border-color:var(--side-line);color:#fff;font-weight:600}
+.period-note{font-size:12px;color:var(--warn);font-weight:500}
+@media (max-width:760px){ .period{margin:0;flex:0 0 auto} .period select{padding:5px 8px} .period-note{display:none} }
+/* kapalı dönem: düzenleme düğmeleri gizli */
+body.readonly #addLogBtn, body.readonly [data-del], body.readonly #clrLogs { display:none!important }

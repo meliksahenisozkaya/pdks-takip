@@ -143,6 +143,8 @@ namespace OzkayaPDKS
                 return new JObject
                 {
                     ["needed"] = Store.BackupNeeded(),
+                    ["yearEndNeeded"] = Store.YearEndNeeded(),
+                    ["closingYear"] = Store.Period,
                     ["lastAt"] = Store.State["lastBackupAt"],
                     ["lastPath"] = Store.State["lastBackupPath"],
                     ["month"] = Store.CurrentMonth(),
@@ -184,6 +186,9 @@ namespace OzkayaPDKS
                     ["firstLog"] = first == null ? null : first.Substring(0, 10),
                     ["serverTime"] = DateTime.UtcNow.ToString("o"),
                     ["app"] = true,
+                    ["period"] = Store.Period,
+                    ["periods"] = new JArray(Store.Periods()),
+                    ["closedPeriods"] = Store.State["closedPeriods"].DeepClone(),
                 };
             }
         }
@@ -215,6 +220,7 @@ namespace OzkayaPDKS
                     {
                         int u = (int?)b["u"] ?? 0; string t = (string)b["t"] ?? "";
                         if (u <= 0 || t.Length != 19) { status = 400; return new JObject { ["error"] = "Personel ve tarih/saat gerekli." }; }
+                        if (Store.IsClosedDate(t)) { status = 400; return new JObject { ["error"] = t.Substring(0, 4) + " dönemi kapatıldı; kapalı dönemde kayıt eklenemez." }; }
                         string k = u + "|" + t;
                         lock (Store.Lock)
                         {
@@ -231,6 +237,7 @@ namespace OzkayaPDKS
                 case "deleteLog":
                     {
                         string k = (int?)b["u"] + "|" + (string)b["t"];
+                        if (Store.IsClosedDate((string)b["t"])) { status = 400; return new JObject { ["error"] = ((string)b["t"]).Substring(0, 4) + " dönemi kapatıldı; kapalı dönemde kayıt silinemez." }; }
                         lock (Store.Lock)
                         {
                             if (!Store.Logs.TryGetValue(k, out JObject ex)) { status = 404; return new JObject { ["error"] = "Kayıt bulunamadı." }; }
@@ -243,6 +250,8 @@ namespace OzkayaPDKS
                     {
                         string from = (string)b["from"] ?? "", to = (string)b["to"] ?? "";
                         if (from.Length != 10 || to.Length != 10 || string.CompareOrdinal(from, to) > 0) { status = 400; return new JObject { ["error"] = "Geçerli bir tarih aralığı seçin." }; }
+                        for (int y = int.Parse(from.Substring(0, 4)); y <= int.Parse(to.Substring(0, 4)); y++)
+                            if (Store.IsClosed(y)) { status = 400; return new JObject { ["error"] = y + " dönemi kapatıldı; kapalı dönemden kayıt silinemez." }; }
                         int n = 0;
                         lock (Store.Lock)
                         {

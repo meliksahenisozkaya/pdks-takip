@@ -85,18 +85,21 @@ namespace OzkayaPDKS
             string type = (string)m["type"];
             if (type == "backup")
             {
+                bool yearly = (string)m["kind"] == "year";
+                int year = Store.Period;
                 using (var d = new SaveFileDialog
                 {
-                    Title = "Aylık yedeği kaydet (USB bellek veya başka bir disk önerilir)",
+                    Title = yearly ? year + " dönemi yıllık yedeğini kaydet (USB bellek veya başka bir disk önerilir)" : "Yedeği kaydet (USB bellek veya başka bir disk önerilir)",
                     Filter = "Özkaya PDKS yedeği (*.zip)|*.zip",
-                    FileName = "Ozkaya-PDKS-Yedek-" + DateTime.Now.ToString("yyyy-MM-dd") + ".zip",
+                    FileName = yearly ? "Ozkaya-PDKS-" + year + "-Donem-Yedegi.zip" : "Ozkaya-PDKS-Yedek-" + DateTime.Now.ToString("yyyy-MM-dd") + ".zip",
                     OverwritePrompt = true,
                 })
                 {
                     if (d.ShowDialog(this) != DialogResult.OK) { Reply(new JObject { ["type"] = "backup", ["ok"] = false, ["cancel"] = true }); return; }
                     try
                     {
-                        Store.WriteBackup(d.FileName);
+                        Store.WriteBackup(d.FileName, yearly ? year : 0);
+                        if (yearly) Store.CloseYear();
                         lock (Store.Lock)
                         {
                             Store.State["lastBackupMonth"] = Store.CurrentMonth();
@@ -104,7 +107,7 @@ namespace OzkayaPDKS
                             Store.State["lastBackupPath"] = d.FileName;
                             Store.SaveState();
                         }
-                        Reply(new JObject { ["type"] = "backup", ["ok"] = true, ["path"] = d.FileName });
+                        Reply(new JObject { ["type"] = "backup", ["ok"] = true, ["path"] = d.FileName, ["closed"] = yearly ? year : 0 });
                     }
                     catch (Exception ex) { Reply(new JObject { ["type"] = "backup", ["ok"] = false, ["error"] = ex.Message }); }
                 }

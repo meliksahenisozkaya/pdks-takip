@@ -68,6 +68,7 @@ async function load(from, to) {
   if (j.firstLog !== undefined && (S.firstLog === undefined || j.firstLog)) S.firstLog = j.firstLog; S.bridge = j.bridge; S.bridgeKey = j.bridgeKey; S.pending = j.pending || [];
   S.range = { from: j.from, to: j.to };
   if (j.settings && j.settings.theme && j.settings.theme !== document.documentElement.dataset.theme) applyTheme(j.settings.theme);
+  if (j.period) { S.openPeriod = j.period; S.periods = j.periods || [j.period]; S.closedPeriods = j.closedPeriods || []; if (!S.period) S.period = j.period; renderPeriods(); }
   renderHeader();
   return j;
 }
@@ -327,7 +328,7 @@ function logsInView() {
   return out;
 }
 async function renderLogs() {
-  if (!$('#logFrom').value) setRange('week', $('#logFrom'), $('#logTo'));
+  if (!$('#logFrom').value) { if (S.period && String(S.period) !== todayStr().slice(0, 4)) { $('#logFrom').value = S.period + '-12-01'; $('#logTo').value = S.period + '-12-31'; } else setRange('week', $('#logFrom'), $('#logTo')); }
   const f = $('#logFrom').value, t = $('#logTo').value;
   await ensure(addDays(f, -1), addDays(t, 1));
   fillUserSelect($('#logUser'));
@@ -349,6 +350,7 @@ async function renderLogs() {
   });
 }
 $('#addLogBtn').onclick = () => {
+  if (isClosedYear(S.period)) return toast(S.period + ' dönemi kapatıldı; kayıt eklenemez.', 'bad');
   const opts = activePeople().map(p => `<option value="${p.id}">${esc(p.name || 'No ' + p.id)} (${p.id})</option>`).join('');
   const n = new Date();
   modal(`<h3>Manuel kayıt ekle</h3><p class="muted small">Kart okutmayı unutan personel için giriş/çıkış ekleyin.</p>
@@ -859,21 +861,21 @@ $('#clrLogs').onclick = async () => {
 const host = window.chrome && window.chrome.webview;
 let hostWait = null;
 if (host) host.addEventListener('message', e => { const m = e.data; if (hostWait && m && m.type === hostWait.type) { const w = hostWait; hostWait = null; w.res(m); } });
-function hostCall(type) {
+function hostCall(type, extra) {
   return new Promise(res => {
     if (!host) return res({ ok: false, error: 'Bu işlem sadece masaüstü programında yapılabilir.' });
-    hostWait = { type, res }; host.postMessage({ type });
+    hostWait = { type, res }; host.postMessage(Object.assign({ type }, extra || {}));
   });
 }
-async function doBackup() {
-  const r = await hostCall('backup');
+async function doBackup(kind) {
+  const r = await hostCall('backup', { kind: kind || 'month' });
   if (r.ok) toast('Yedek kaydedildi: ' + r.path, 'ok', 7000);
   else if (!r.cancel) toast('Yedek alınamadı: ' + (r.error || ''), 'bad', 8000);
   return r;
 }
-$('#bkSave').onclick = async () => { await doBackup(); renderBackupInfo(); };
+$('#bkSave').onclick = async () => { await doBackup('month'); renderBackupInfo(); };
 $('#bkRestore').onclick = async () => {
-  if (!(await confirmBox('Yedekten geri yükle', 'Seçeceğiniz yedekteki ayarlar, personel listesi ve hareketler şu anki verilerin yerine geçer. Şu anki veriler önce otomatik yedeğe alınır.', 'Yedek dosyasını seç', true))) return;
+  if (!(await confirmBox('Yedekten geri yükle', 'Seçeceğiniz yedekteki hareketler programdakilerle birleştirilir (hiçbir kayıt silinmez); ayarlar ve personel listesi yedektekiyle değiştirilir. Şu anki veriler önce otomatik yedeğe alınır.', 'Yedek dosyasını seç', true))) return;
   const r = await hostCall('restore');
   if (r.ok) { toast('Yedek geri yüklendi', 'ok', 6000); S.firstLog = undefined; await load(S.range.from, S.range.to); render(); }
   else if (!r.cancel) toast('Geri yüklenemedi: ' + (r.error || ''), 'bad', 8000);
@@ -881,18 +883,32 @@ $('#bkRestore').onclick = async () => {
 $('#bkOpen').onclick = () => { if (host) host.postMessage({ type: 'openData' }); };
 
 // Aylık zorunlu yedek: alınmadan program kullanılamaz
+let gateKind = 'month';
 async function checkBackupGate() {
   try {
     const r = await (await fetch('/api/backup')).json();
-    if (!r.needed) { $('#bkGate').classList.add('hidden'); return; }
+    if (!r.needed && !r.yearEndNeeded) { $('#bkGate').classList.add('hidden'); return; }
+    gateKind = r.yearEndNeeded ? 'year' : 'month';
+    if (r.yearEndNeeded) {
+      $('#bkGateTitle').textContent = r.closingYear + ' dönemi kapanışı';
+      $('#bkGateText').innerHTML = `${r.closingYear} yılı tamamlandı. Yeni döneme (${new Date().getFullYear()}) geçmeden önce <b>${r.closingYear} yılının yıllık yedeğini</b> USB belleğe veya başka bir diske kaydedin.<br><br>Kayıtlar silinmez: ${r.closingYear} dönemi sol menüdeki "Dönem" seçiminden her zaman görüntülenebilir ve raporlanabilir, sadece değiştirilemez.`;
+      $('#bkGateBtn').textContent = r.closingYear + ' yıllık yedeğini kaydet ve yeni döneme geç';
+    } else {
+      $('#bkGateTitle').textContent = 'Aylık yedek zamanı';
+      $('#bkGateText').innerHTML = 'Yeni ay başladı. Devam etmeden önce kayıtların yedeğini <b>USB belleğe veya başka bir diske</b> kaydedin. Kayıtlar silinmez, sadece bir kopyası alınır.';
+      $('#bkGateBtn').textContent = 'Yedeği kaydet';
+    }
     $('#bkGateLast').textContent = r.lastAt ? 'Son yedek: ' + r.lastAt.split(' ')[0].split('-').reverse().join('.') : '';
     $('#bkGate').classList.remove('hidden');
   } catch { }
 }
 $('#bkGateBtn').onclick = async () => {
   $('#bkGateErr').textContent = '';
-  const r = await doBackup();
-  if (r.ok) { $('#bkGate').classList.add('hidden'); renderBackupInfo(); }
+  const r = await doBackup(gateKind);
+  if (r.ok) {
+    $('#bkGate').classList.add('hidden'); renderBackupInfo();
+    if (r.closed) { toast(r.closed + ' dönemi kapatıldı, ' + new Date().getFullYear() + ' dönemi açıldı.', 'ok', 8000); S.period = null; await load(S.range.from, S.range.to); render(); }
+  }
   else if (r.cancel) $('#bkGateErr').textContent = 'Yedek kaydedilmeden devam edilemez.';
   else $('#bkGateErr').textContent = r.error || 'Yedek alınamadı.';
 };
@@ -942,3 +958,25 @@ function renderThemePick() {
   });
 }
 try { applyTheme(localStorage.getItem('pdks_theme') || 'komur'); } catch { applyTheme('komur'); }
+
+/* ========= Dönemler (yıllar) ========= */
+function isClosedYear(y) { return (S.closedPeriods || []).map(Number).includes(Number(y)); }
+function renderPeriods() {
+  const sel = $('#periodSel'); if (!sel) return;
+  const list = [...new Set([...(S.periods || []), S.openPeriod].filter(Boolean))].sort((a, b) => b - a);
+  sel.innerHTML = list.map(y => `<option value="${y}">${y}${isClosedYear(y) ? ' (kapalı)' : y == S.openPeriod ? ' (açık)' : ''}</option>`).join('');
+  sel.value = String(S.period || S.openPeriod);
+  const closed = isClosedYear(S.period);
+  $('#periodNote').classList.toggle('hidden', !closed);
+  document.body.classList.toggle('readonly', closed);
+}
+$('#periodSel').onchange = () => {
+  const y = Number($('#periodSel').value); S.period = y;
+  const t = todayStr();
+  S.day = String(y) === t.slice(0, 4) ? t : y + '-12-31';
+  $('#logFrom').value = ''; $('#logTo').value = '';
+  if (String(y) === t.slice(0, 4)) { $('#repMonth').value = t.slice(0, 7); } else { $('#repMonth').value = y + '-12'; }
+  $('#repFrom').value = ''; 
+  if ($('#repMonth').value) { const [yy, mo] = $('#repMonth').value.split('-').map(Number); $('#repFrom').value = $('#repMonth').value + '-01'; const last = ymd(new Date(yy, mo, 0)); $('#repTo').value = last > t ? t : last; }
+  renderPeriods(); render();
+};
