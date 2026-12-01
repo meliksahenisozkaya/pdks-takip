@@ -1,4 +1,3 @@
-# PDKS Personel Takip
+# Özkaya Personel Takip
 
-Parmak izi cihazından gelen giriş-çıkış kayıtları için web paneli (Vercel + Upstash).
-Cihaz verisi bilgisayardaki "PDKS Kopru" ile siteye gönderilir.
+Parmak izi cihazı (SBXPC) için Windows masaüstü programı. Kaynak `app/` klasöründe; GitHub Actions her güncellemede `Ozkaya-PDKS-Kurulum.exe` üretir (Releases).

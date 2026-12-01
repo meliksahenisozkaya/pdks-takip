@@ -1,5 +1,0 @@
-{
-  "functions": {
-    "api/kopru.js": { "includeFiles": "api/_kopru/**" }
-  }
-}
