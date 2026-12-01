@@ -39,6 +39,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\OzkayaPDKS.exe"; Description: "Programı şimdi aç"; Flags: nowait postinstall skipifsilent
+; Güncelleme sessiz kurulursa program kendiliğinden yeniden açılır
+Filename: "{app}\OzkayaPDKS.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/c taskkill /f /im OzkayaPDKS.exe"; Flags: runhidden; RunOnceId: "KapatPDKS"

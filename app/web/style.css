@@ -199,3 +199,8 @@ details summary{cursor:pointer;color:var(--or2);font-weight:500}
 .gate-card h2{margin:0 0 10px}
 .gate-card p{margin:0 0 12px}
 .gate-logo{width:150px;background:#fff;border-radius:6px;padding:6px 8px;margin-bottom:16px}
+
+/* güncelleme bildirimi */
+.upd{border:1px solid var(--or);background:var(--or-bg);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px;color:#fbe1d4}
+.upd .btn{border-color:var(--or)}
+@media (max-width:760px){ .upd{display:none!important} }

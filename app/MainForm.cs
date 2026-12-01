@@ -130,6 +130,19 @@ namespace OzkayaPDKS
                     catch (Exception ex) { Reply(new JObject { ["type"] = "restore", ["ok"] = false, ["error"] = ex.Message }); }
                 }
             }
+            else if (type == "update")
+            {
+                var form = this;
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try
+                    {
+                        Updater.DownloadAndRun();
+                        form.BeginInvoke((Action)(() => { Reply(new JObject { ["type"] = "update", ["ok"] = true }); ExitApp(); }));
+                    }
+                    catch (Exception ex) { form.BeginInvoke((Action)(() => Reply(new JObject { ["type"] = "update", ["ok"] = false, ["error"] = ex.Message }))); }
+                });
+            }
             else if (type == "openData")
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", "\"" + Store.Dir + "\""); } catch { }

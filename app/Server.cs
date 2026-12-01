@@ -131,6 +131,7 @@ namespace OzkayaPDKS
             if (path == "/api/data") return J(Data(q));
             if (path == "/api/login") return J(new JObject { ["token"] = "yerel" });
             if (path == "/api/backup") return J(BackupInfo());
+            if (path == "/api/update") return J(Updater.Info());
             if (path == "/api/save" && method == "POST") return J(Save(string.IsNullOrEmpty(body) ? new JObject() : JObject.Parse(body), ref status));
             status = 404;
             return J(new JObject { ["error"] = "bulunamadı" });

@@ -30,6 +30,7 @@ namespace OzkayaPDKS
                 FirstRun();
                 Server.Start();
                 Sync.Start();
+                Updater.Start();
             }
             catch (Exception ex)
             {

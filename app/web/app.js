@@ -896,3 +896,20 @@ $('#bkGateBtn').onclick = async () => {
 };
 checkBackupGate();
 setInterval(checkBackupGate, 30 * 60 * 1000);
+
+/* ========= Güncelleme ========= */
+async function checkUpdate() {
+  try {
+    const r = await (await fetch('/api/update')).json();
+    if (r.available) { $('#updText').textContent = `Yeni sürüm hazır (${r.latest}). Şu an ${r.current} kullanıyorsunuz.`; $('#updBox').classList.remove('hidden'); }
+    else $('#updBox').classList.add('hidden');
+  } catch { }
+}
+$('#updBtn').onclick = async () => {
+  const b = $('#updBtn'); b.disabled = true; b.textContent = 'İndiriliyor…';
+  const r = await hostCall('update');
+  if (r.ok) { b.textContent = 'Kuruluyor, program yeniden açılacak…'; }
+  else { toast('Güncellenemedi: ' + (r.error || ''), 'bad', 8000); b.disabled = false; b.textContent = 'Şimdi güncelle'; }
+};
+setTimeout(checkUpdate, 4000);
+setInterval(checkUpdate, 30 * 60 * 1000);
