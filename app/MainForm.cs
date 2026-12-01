@@ -13,45 +13,37 @@ namespace OzkayaPDKS
     public class MainForm : Form
     {
         readonly WebView2 web = new WebView2();
-        readonly NotifyIcon tray = new NotifyIcon();
-        bool exiting;
-        readonly bool startHidden;
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
 
-        public MainForm(bool hidden)
+        public MainForm()
         {
-            startHidden = hidden;
             Text = "Özkaya Personel Takip";
             try { Icon = new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico")); } catch { }
             Width = 1320; Height = 860; MinimumSize = new Size(900, 600);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(23, 13, 12);
+            BackColor = Color.FromArgb(20, 21, 23);
             web.Dock = DockStyle.Fill;
-            web.DefaultBackgroundColor = Color.FromArgb(23, 13, 12);
+            web.DefaultBackgroundColor = Color.FromArgb(20, 21, 23);
             Controls.Add(web);
-
-            tray.Icon = Icon; tray.Text = "Özkaya Personel Takip"; tray.Visible = true;
-            var menu = new ContextMenuStrip();
-            menu.Items.Add("Aç", null, (s, e) => ShowMain());
-            menu.Items.Add("Cihazdan şimdi çek", null, (s, e) => Task.Run(() => { try { Sync.RunOnce(); } catch { } }));
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Programı kapat", null, (s, e) => ExitApp());
-            tray.ContextMenuStrip = menu;
-            tray.DoubleClick += (s, e) => ShowMain();
 
             // İkinci kez açılmaya çalışılırsa bu pencere öne gelir
             var t = new Thread(() => { while (true) { Program.ShowSignal.WaitOne(); try { BeginInvoke((Action)ShowMain); } catch { } } }) { IsBackground = true };
             t.Start();
 
             Load += async (s, e) => await InitWeb();
-            Shown += (s, e) => { if (startHidden) Hide(); };
-            FormClosing += (s, e) =>
+            HandleCreated += (s, e) => SetCaption(Color.FromArgb(15, 16, 17));
+        }
+
+        // Pencerenin üst çubuğunu temaya uygun koyu renge boyar (Windows 11; Windows 10'da koyu mod)
+        void SetCaption(Color c)
+        {
+            try
             {
-                if (!exiting && e.CloseReason == CloseReason.UserClosing)
-                {
-                    e.Cancel = true; Hide();
-                    tray.ShowBalloonTip(3000, "Özkaya Personel Takip", "Program arka planda çalışmaya devam ediyor, cihazdan kayıt çekiyor. Kapatmak için saat yanındaki simgeye sağ tıklayın.", ToolTipIcon.Info);
-                }
-            };
+                int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4);
+                int col = c.R | (c.G << 8) | (c.B << 16); DwmSetWindowAttribute(Handle, 35, ref col, 4);
+                int txt = 0xF0F0F0; DwmSetWindowAttribute(Handle, 36, ref txt, 4);
+            }
+            catch { }
         }
 
         void ShowMain()
@@ -60,11 +52,7 @@ namespace OzkayaPDKS
             Activate(); BringToFront();
         }
 
-        void ExitApp()
-        {
-            exiting = true; tray.Visible = false;
-            Application.Exit();
-        }
+        void ExitApp() { Application.Exit(); }
 
         async Task InitWeb()
         {
@@ -142,6 +130,10 @@ namespace OzkayaPDKS
                     }
                     catch (Exception ex) { form.BeginInvoke((Action)(() => Reply(new JObject { ["type"] = "update", ["ok"] = false, ["error"] = ex.Message }))); }
                 });
+            }
+            else if (type == "theme")
+            {
+                try { var c = ColorTranslator.FromHtml((string)m["caption"] ?? "#0f1011"); SetCaption(c); BackColor = c; } catch { }
             }
             else if (type == "openData")
             {

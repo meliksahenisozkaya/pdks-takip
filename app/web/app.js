@@ -67,6 +67,7 @@ async function load(from, to) {
   S.settings = j.settings; S.personnel = j.personnel || []; S.logs = j.logs || [];
   if (j.firstLog !== undefined && (S.firstLog === undefined || j.firstLog)) S.firstLog = j.firstLog; S.bridge = j.bridge; S.bridgeKey = j.bridgeKey; S.pending = j.pending || [];
   S.range = { from: j.from, to: j.to };
+  if (j.settings && j.settings.theme && j.settings.theme !== document.documentElement.dataset.theme) applyTheme(j.settings.theme);
   renderHeader();
   return j;
 }
@@ -564,6 +565,7 @@ function renderSettings() {
   const dv = s.device || {};
   $('#dIp').value = dv.ip || '192.168.2.225'; $('#dPort').value = dv.port || 5005; $('#dMachine').value = dv.machineNo || 1; $('#dPw').value = dv.password || 0;
   renderBackupInfo();
+  renderThemePick();
 }
 async function renderBackupInfo() {
   try {
@@ -575,7 +577,7 @@ async function renderBackupInfo() {
 }
 $('#saveDevice').onclick = async () => {
   const device = { ip: $('#dIp').value.trim() || '192.168.2.225', port: Number($('#dPort').value) || 5005, machineNo: Number($('#dMachine').value) || 1, password: Number($('#dPw').value) || 0 };
-  const settings = { companyName: S.settings.companyName, syncMinutes: S.settings.syncMinutes, rules: S.settings.rules, device };
+  const settings = { companyName: S.settings.companyName, syncMinutes: S.settings.syncMinutes, rules: S.settings.rules, device, theme: S.settings.theme };
   try { await save({ op: 'settings', settings }); S.settings.device = device; toast('Cihaz ayarları kaydedildi', 'ok'); } catch (e) { toast(e.message, 'bad'); }
 };
 $('#saveSettings').onclick = async () => {
@@ -587,7 +589,7 @@ $('#saveSettings').onclick = async () => {
     workDays: $$('#sDays input:checked').map(i => Number(i.value)),
     breaks: { tea1: $('#sT1').value || '10:00', tea1End: $('#sT1e').value || '10:15', lunch: $('#sL').value || '12:30', lunchEnd: $('#sLe').value || '13:15', tea2: $('#sT2').value || '15:30', tea2End: $('#sT2e').value || '15:45' },
   });
-  const settings = { companyName: $('#sCompany').value.trim(), syncMinutes: Number($('#sSync').value) || 5, rules, device: S.settings.device };
+  const settings = { companyName: $('#sCompany').value.trim(), syncMinutes: Number($('#sSync').value) || 5, rules, device: S.settings.device, theme: S.settings.theme };
   try { await save({ op: 'settings', settings }); S.settings = Object.assign(S.settings, settings); renderHeader(); toast('Ayarlar kaydedildi', 'ok'); }
   catch (e) { toast(e.message, 'bad'); }
 };
@@ -913,3 +915,30 @@ $('#updBtn').onclick = async () => {
 };
 setTimeout(checkUpdate, 4000);
 setInterval(checkUpdate, 30 * 60 * 1000);
+
+/* ========= Tema ========= */
+const THEMES = {
+  komur: { name: 'Kömür', side: '#0f1011', bg: '#141517', card: '#1c1e21', line: '#3a3e43', or: '#e8692f', dark: true },
+  gece: { name: 'Gece mavisi', side: '#0b1220', bg: '#0f1828', card: '#152035', line: '#33456a', or: '#f28b3c', dark: true },
+  acik: { name: 'Açık', side: '#3a1c1e', bg: '#f2f2f0', card: '#ffffff', line: '#d3cfca', or: '#e2632a', dark: false },
+};
+function applyTheme(t) {
+  if (!THEMES[t]) t = 'komur';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('pdks_theme', t); } catch { }
+  const th = THEMES[t];
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'theme', caption: th.side, dark: true });
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = th.side;
+}
+function renderThemePick() {
+  const cur = document.documentElement.dataset.theme || 'komur';
+  $('#themePick').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="theme-opt ${k === cur ? 'on' : ''}" data-theme-opt="${k}">
+    <span class="pv" style="background:${t.bg}"><i style="background:${t.side}"></i><span><b style="background:${t.or};width:45%"></b><b style="background:${t.card};border:1px solid ${t.line}"></b><b style="background:${t.card};border:1px solid ${t.line};width:70%"></b></span></span>
+    <em>${t.name}${k === cur ? ' (seçili)' : ''}</em></button>`).join('');
+  $$('[data-theme-opt]').forEach(b => b.onclick = async () => {
+    const t = b.dataset.themeOpt; applyTheme(t); renderThemePick();
+    S.settings.theme = t;
+    try { await save({ op: 'settings', settings: { companyName: S.settings.companyName, syncMinutes: S.settings.syncMinutes, rules: S.settings.rules, device: S.settings.device, theme: t } }); } catch { }
+  });
+}
+try { applyTheme(localStorage.getItem('pdks_theme') || 'komur'); } catch { applyTheme('komur'); }

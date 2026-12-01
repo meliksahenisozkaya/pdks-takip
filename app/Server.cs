@@ -202,6 +202,7 @@ namespace OzkayaPDKS
                             Store.Settings["syncMinutes"] = Math.Max(1, Math.Min(120, (int?)s["syncMinutes"] ?? 5));
                             if (s["rules"] is JObject r) Store.Settings["rules"] = r;
                             if (s["device"] is JObject d) Store.Settings["device"] = d;
+                            if (!string.IsNullOrEmpty((string)s["theme"])) Store.Settings["theme"] = (string)s["theme"];
                             Store.SaveSettings();
                         }
                         Sync.Kick();

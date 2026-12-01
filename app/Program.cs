@@ -22,7 +22,6 @@ namespace OzkayaPDKS
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            bool hidden = Array.Exists(args, a => a.Equals("/arka", StringComparison.OrdinalIgnoreCase));
 
             try
             {
@@ -37,7 +36,8 @@ namespace OzkayaPDKS
                 MessageBox.Show("Program başlatılamadı:\n\n" + ex.Message, "Özkaya Personel Takip", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            Application.Run(new MainForm(hidden));
+            SetAutoStart(false); // program arka planda çalışmaz; Windows açılışında da kendiliğinden başlamaz
+            Application.Run(new MainForm());
             GC.KeepAlive(mutex);
         }
 
@@ -62,8 +62,6 @@ namespace OzkayaPDKS
                 Process.Start(psi)?.WaitForExit(15000);
             }
             catch { }
-            // 3) Windows açılınca arka planda başlasın
-            SetAutoStart(true);
             Store.State["kuruldu"] = true;
             Store.State["kurulumTarihi"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             Store.SaveState();
