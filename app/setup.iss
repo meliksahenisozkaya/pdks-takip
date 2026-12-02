@@ -1,5 +1,5 @@
 ﻿; Özkaya Personel Takip kurulum betiği (Inno Setup 6)
-#define AppName "Özkaya Personel Takip"
+#define AppName "Personel Takibi"
 #define AppVer GetEnv("APP_VERSION")
 #if AppVer == ""
   #define AppVer "1.0.0"
@@ -36,6 +36,11 @@ Source: "bin\Release\net48\*"; DestDir: "{app}"; Flags: recursesubdirs ignorever
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"; Tasks: desktopicon
+
+[InstallDelete]
+; Eski adla oluşturulmuş kısayollar kaldırılır (program adı Personel Takibi oldu)
+Type: files; Name: "{autodesktop}\Özkaya Personel Takip.lnk"
+Type: files; Name: "{autoprograms}\Özkaya Personel Takip.lnk"
 
 [Run]
 Filename: "{app}\OzkayaPDKS.exe"; Description: "Programı şimdi aç"; Flags: nowait postinstall skipifsilent

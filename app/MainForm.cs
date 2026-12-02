@@ -17,7 +17,7 @@ namespace OzkayaPDKS
 
         public MainForm()
         {
-            Text = "Özkaya Personel Takip";
+            Text = "Personel Takibi";
             try { Icon = new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico")); } catch { }
             Width = 1320; Height = 860; MinimumSize = new Size(900, 600);
             StartPosition = FormStartPosition.CenterScreen;

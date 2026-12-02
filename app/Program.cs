@@ -33,7 +33,7 @@ namespace OzkayaPDKS
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Program başlatılamadı:\n\n" + ex.Message, "Özkaya Personel Takip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Program başlatılamadı:\n\n" + ex.Message, "Personel Takibi", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             SetAutoStart(false); // program arka planda çalışmaz; Windows açılışında da kendiliğinden başlamaz
