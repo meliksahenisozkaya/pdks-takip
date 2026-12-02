@@ -1,0 +1,28 @@
+name: Mac sunucu denemesi
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - name: Son surumu indir ve calistir
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "${{ github.repository }}" -p Ozkaya-PDKS-Mac.zip
+          ditto -x -k Ozkaya-PDKS-Mac.zip .
+          D="Ozkaya PDKS.app/Contents/Resources/sunucu-arm64"
+          mkfifo inp; (sleep 40; echo) > inp &
+          "$D/ozkaya-pdks-sunucu" < inp > out.txt 2> err.txt &
+          SPID=$!
+          sleep 4; cat out.txt
+          PORT=$(grep PORT= out.txt | cut -d= -f2)
+          T=$(date +%Y-%m-%d)
+          for i in 1 2 3; do
+            echo "--- data $i"; curl -sS -m 20 -H 'x-pdks-token: x' "http://127.0.0.1:$PORT/api/data?from=2026-11-30&to=$T" | head -c 600; echo
+            echo "--- update"; curl -sS -m 20 "http://127.0.0.1:$PORT/api/update"; echo
+            sleep 4
+          done
+          echo "--- save settings"; curl -sS -m 20 -X POST -H 'Content-Type: application/json' -d '{"op":"result","id":"x"}' "http://127.0.0.1:$PORT/api/save"; echo
+          echo "--- surec"; ps -p $SPID -o pid,stat,etime,command || echo "SUREC OLDU"
+          echo "--- stderr"; cat err.txt
+          ls -la ~/Library/Application\ Support/OzkayaPDKS/veri || true
