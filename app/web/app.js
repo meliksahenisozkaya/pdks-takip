@@ -421,7 +421,7 @@ async function renderReport() {
   const title = `<div class="print-only"><h2>${esc(S.settings.companyName || '')} Puantaj Raporu</h2><p>${trDate(f)} – ${trDate(t)}</p></div>`;
   if (!data.length) { $('#repOut').innerHTML = '<div class="card empty">Personel yok.</div>'; return; }
 
-  let html = title + `<div class="card nopad"><table class="tbl"><thead><tr>
+  let html = title + punctualityCard(f, t) + `<div class="card nopad"><table class="tbl"><thead><tr>
     <th>Personel</th><th class="r">Gelinen gün</th><th class="r">Çalışma</th><th class="r">Fazla mesai</th>
     <th class="r">Geç kalma</th><th class="r hide-sm">Erken çıkış</th><th class="r">Gelmedi</th><th class="r hide-sm">Çıkış yok</th></tr></thead><tbody>`;
   const tot = { days: 0, worked: 0, ot: 0, lateN: 0, late: 0, earlyN: 0, early: 0, absent: 0, missing: 0 };
@@ -443,6 +443,92 @@ async function renderReport() {
   if (sel && data[0]) html += detailTable(data[0]);
   $('#repOut').innerHTML = html;
   $$('#repOut tr.click').forEach(tr => tr.onclick = () => { $('#repUser').value = tr.dataset.u; renderReport(); });
+  $$('#repOut .pc-row').forEach(b => b.onclick = () => { $('#repUser').value = $('#repUser').value === b.dataset.u ? '' : b.dataset.u; renderReport(); });
+  const pu = $('#pcUser'); if (pu) pu.onchange = () => { $('#repUser').value = pu.value; renderReport(); };
+}
+/* ========= Dakiklik grafiği: zamanında giriş-çıkış oranı ========= */
+function punctuality(f, t) {
+  const g = groupLogs(); const now = new Date(); const today = todayStr();
+  const days = []; for (let d = f; d <= t && d <= today; d = addDays(d, 1)) { days.push(d); if (days.length > 400) break; }
+  return activePeople().map(p => {
+    const per = {}; let inOk = 0, inN = 0, outOk = 0, outN = 0, came = 0;
+    for (const d of days) {
+      const c = dayCalc(p, d, (g[p.id] || {})[d], now);
+      if (!c.count || !c.isWork) continue;
+      came++;
+      const iOk = c.late ? 0 : 1; inOk += iOk; inN++;
+      let ok = iOk, n = 1;
+      if (!c.inside) { const oOk = c.out && !c.early ? 1 : 0; outOk += oOk; outN++; ok += oOk; n++; }
+      per[d] = { ok, n };
+    }
+    const n = inN + outN;
+    return { p, per, came, inOk, inN, outOk, outN, rate: n ? Math.round((inOk + outOk) * 100 / n) : null };
+  });
+}
+function smoothPath(pts) {
+  if (pts.length < 2) return '';
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+function punctualityCard(f, t) {
+  const all = punctuality(f, t);
+  const sel = $('#repUser').value;
+  const scope = sel ? all.filter(x => Number(x.p.id) === Number(sel)) : all;
+  const byDay = {};
+  for (const x of scope) for (const [d, v] of Object.entries(x.per)) { const b = byDay[d] || (byDay[d] = { ok: 0, n: 0 }); b.ok += v.ok; b.n += v.n; }
+  const ds = Object.keys(byDay).sort();
+  const sum = scope.reduce((a, x) => ({ inOk: a.inOk + x.inOk, inN: a.inN + x.inN, outOk: a.outOk + x.outOk, outN: a.outN + x.outN }), { inOk: 0, inN: 0, outOk: 0, outN: 0 });
+  const tot = sum.inN + sum.outN;
+  const rate = tot ? Math.round((sum.inOk + sum.outOk) * 100 / tot) : null;
+  const pct = (a, b) => b ? '%' + Math.round(a * 100 / b) : '–';
+
+  const W = 640, H = 230, top = 34, bot = 196;
+  const vals = ds.map(d => byDay[d].ok * 100 / byDay[d].n);
+  const pts = ds.map((d, i) => [ds.length === 1 ? W / 2 : 24 + i * (W - 48) / (ds.length - 1), bot - vals[i] / 100 * (bot - top)]);
+  const lastI = pts.length - 1;
+  let chart = '';
+  if (pts.length) {
+    const path = smoothPath(pts);
+    chart = `<svg class="pc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><filter id="pcGlow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+      <linearGradient id="pcStroke" x1="0" x2="1"><stop offset="0" stop-color="#ff6a1a" stop-opacity=".25"/><stop offset=".25" stop-color="#ff7a24"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs>
+      <line x1="0" x2="${W}" y1="${top}" y2="${top}" class="pc-ref"/><line x1="0" x2="${W}" y1="${(top + bot) / 2}" y2="${(top + bot) / 2}" class="pc-ref"/>
+      ${pts.map((p, i) => `<line x1="${p[0]}" x2="${p[0]}" y1="${p[1]}" y2="${H}" class="pc-stem${i === lastI ? ' on' : ''}"/>`).join('')}
+      ${path ? `<path d="${path}" class="pc-halo" filter="url(#pcGlow)"/><path d="${path}" class="pc-line"/>` : ''}
+    </svg>
+    <div class="pc-dots">${pts.map((p, i) => `<i class="${i === lastI ? 'big' : ''}" style="left:${p[0] / W * 100}%;top:${p[1] / H * 100}%" title="${trDate(ds[i])}: %${Math.round(vals[i])}"></i>`).join('')}</div>`;
+  } else chart = `<div class="pc-empty">Bu aralıkta henüz okutma yok.</div>`;
+
+  const scopeName = sel ? (scope[0] ? esc(scope[0].p.name || 'No ' + sel) : '') : 'Tüm personel';
+  const ranked = all.filter(x => x.rate !== null).sort((a, b) => b.rate - a.rate || a.p.name.localeCompare(b.p.name, 'tr'));
+  const none = all.filter(x => x.rate === null);
+  const opts = `<option value="">Tüm personel</option>` + activePeople().map(p => `<option value="${p.id}"${String(p.id) === sel ? ' selected' : ''}>${esc(p.name || 'No ' + p.id)}</option>`).join('');
+
+  return `<div class="pc-grid">
+    <div class="pc-card">
+      <div class="pc-top"><span>${trDate(f)} – ${trDate(t)}, ${ds.length} iş günü</span><select class="pc-pill" id="pcUser">${opts}</select></div>
+      <div class="pc-chart">${chart}</div>
+      <div class="pc-num">
+        <span class="pc-lbl">${scopeName}, zamanında giriş ve çıkış</span>
+        <b>${rate === null ? '–' : '%' + rate}</b>
+        <small>Girişlerin ${pct(sum.inOk, sum.inN)} zamanında, çıkışların ${pct(sum.outOk, sum.outN)} zamanında</small>
+      </div>
+    </div>
+    <div class="pc-list card">
+      <h3>Kişi bazında dakiklik</h3>
+      ${ranked.map(x => `<button class="pc-row${String(x.p.id) === sel ? ' on' : ''}" data-u="${x.p.id}">
+        <span class="pc-name">${esc(x.p.name || 'No ' + x.p.id)}<small>${x.came} gün, ${x.inN - x.inOk} geç giriş, ${x.outN - x.outOk} erken/eksik çıkış</small></span>
+        <b class="${x.rate < 50 ? 'low' : ''}">%${x.rate}</b>
+        <span class="pc-bar"><i class="${x.rate < 50 ? 'low' : ''}" style="width:${Math.max(x.rate, 2)}%"></i></span></button>`).join('')}
+      ${none.length ? `<p class="muted small">Bu aralıkta okutması olmayan: ${none.map(x => esc(x.p.name || 'No ' + x.p.id)).join(', ')}</p>` : ''}
+      ${!ranked.length && !none.length ? '<p class="muted">Personel yok.</p>' : ''}
+    </div>
+  </div>`;
 }
 function detailTable({ p, rows }) {
   const sh = shiftOf(p);

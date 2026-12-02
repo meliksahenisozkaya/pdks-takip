@@ -345,3 +345,45 @@ details summary{color:var(--or2)}
   .tabs button.active::after{right:auto;left:50%;top:auto;bottom:3px;margin:0 0 0 -2px;width:4px;height:4px}
 }
 @media print{ body{background:#fff} body::after{display:none} }
+
+/* ================= Dakiklik grafiği ================= */
+.pc-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;margin-bottom:18px;align-items:stretch}
+.pc-card{position:relative;overflow:hidden;border-radius:40px;min-height:420px;display:flex;flex-direction:column;
+  background:radial-gradient(120% 55% at 50% 112%,rgba(255,106,26,.95),rgba(255,90,20,.55) 30%,rgba(120,36,6,.25) 58%,transparent 75%),
+    linear-gradient(180deg,#191715,#100e0d 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -2px 0 rgba(255,190,120,.5),0 0 60px rgba(255,90,20,.28),0 30px 60px rgba(0,0,0,.5);
+  border:1px solid rgba(255,255,255,.06)}
+.pc-card::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.09;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+.pc-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:24px 28px 0;font-size:13px;color:#a59d96;position:relative;z-index:2}
+.pc-pill{border-radius:999px!important;background:rgba(255,255,255,.06)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)!important;padding:8px 14px!important;font-size:13px;color:#d8d2cc;max-width:200px}
+.pc-chart{position:relative;height:230px;margin-top:6px}
+.pc-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pc-ref{stroke:rgba(255,255,255,.05);stroke-dasharray:2 6}
+.pc-stem{stroke:rgba(255,255,255,.08);stroke-width:1;vector-effect:non-scaling-stroke}
+.pc-stem.on{stroke:rgba(255,200,140,.35)}
+.pc-line{fill:none;stroke:url(#pcStroke);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.pc-halo{fill:none;stroke:#ff7a24;stroke-width:10;opacity:.55;vector-effect:non-scaling-stroke}
+.pc-dots{position:absolute;inset:0}
+.pc-dots i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#ffb066;box-shadow:0 0 8px #ff7a24,0 0 18px rgba(255,90,20,.6)}
+.pc-dots i.big{width:24px;height:24px;margin:-12px 0 0 -12px;background:radial-gradient(circle at 40% 35%,#fff6e8,#ffd29a 45%,#ffa04a);box-shadow:0 0 14px 4px rgba(255,150,60,.8),0 0 40px 12px rgba(255,90,20,.45)}
+.pc-empty{display:grid;place-items:center;height:100%;color:#8c847d}
+.pc-num{position:relative;z-index:2;text-align:center;margin-top:auto;padding:4px 20px 34px}
+.pc-lbl{display:block;font-size:14px;color:#e8ded4}
+.pc-num b{display:block;font-size:84px;line-height:1;font-weight:600;letter-spacing:-4px;color:#fff;margin:8px 0 8px;font-variant-numeric:tabular-nums;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.pc-num small{font-size:12.5px;color:rgba(255,240,228,.85)}
+
+.pc-list{margin:0;display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto}
+.pc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;text-align:left;background:transparent;border:0;border-radius:14px;padding:10px 12px;cursor:pointer;color:var(--tx);transition:background .15s}
+.pc-row:hover{background:rgba(255,255,255,.03)}
+.pc-row.on{background:var(--kabarik);box-shadow:var(--kab)}
+.pc-name{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-name small{display:block;font-size:12px;color:var(--mut);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.pc-row b{font-size:20px;font-weight:600;letter-spacing:-.5px;color:var(--amber);font-variant-numeric:tabular-nums}
+.pc-row b.low{color:var(--bad)}
+.pc-bar{grid-column:1/-1;height:8px;border-radius:999px;background:var(--kuyu);box-shadow:var(--gom);overflow:hidden}
+.pc-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#c2410c,#ff6a1a 60%,#ffb347);box-shadow:0 0 10px rgba(255,110,30,.6)}
+.pc-bar i.low{background:linear-gradient(90deg,#7f1d1d,#ff5c50);box-shadow:0 0 10px rgba(255,92,80,.5)}
+@media (max-width:1080px){ .pc-grid{grid-template-columns:1fr} .pc-list{max-height:none} }
+@media (max-width:560px){ .pc-card{border-radius:30px;min-height:360px} .pc-num b{font-size:64px} .pc-top{padding:18px 18px 0;flex-wrap:wrap} }
+@media print{ .pc-grid{display:none} }
