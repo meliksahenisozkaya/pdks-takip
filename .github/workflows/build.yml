@@ -79,21 +79,24 @@ jobs:
       - name: Kisa calistirma denemesi (sunucu)
         run: |
           D="build/Ozkaya PDKS.app/Contents/Resources/sunucu-arm64"
-          (sleep 8; echo) | "$D/ozkaya-pdks-sunucu" > build/deneme.txt &
+          "$D/ozkaya-pdks-sunucu" --parent $$ > build/deneme.txt &
+          SP=$!
           sleep 5
           cat build/deneme.txt
           PORT=$(grep PORT= build/deneme.txt | cut -d= -f2)
-          curl -sf "http://127.0.0.1:$PORT/" | head -c 200; echo
-          curl -sf "http://127.0.0.1:$PORT/api/backup"; echo
-          curl -sf "http://127.0.0.1:$PORT/bg.svg" | head -c 80; echo
-          wait
+          curl -sf "http://127.0.0.1:$PORT/" | head -c 100; echo
+          sleep 12
+          curl -sf "http://127.0.0.1:$PORT/api/data" | head -c 200; echo
+          curl -sf "http://127.0.0.1:$PORT/api/data" -H 'Connection: keep-alive' -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$PORT/api/update"
+          kill $SP
 
       - name: Uygulamayi gercekten ac ve ekran goruntusu al
         continue-on-error: true
         run: |
           open "build/Ozkaya PDKS.app"
-          sleep 20
+          sleep 30
           screencapture -x build/ekran.png || true
+          echo "--- surec"; ps aux | grep -i "ozkaya" | grep -v grep || true
           echo "--- sunucu.log"; cat ~/Library/Application\ Support/OzkayaPDKS/sunucu.log || true
           echo "--- sunucu-hata.log"; cat ~/Library/Application\ Support/OzkayaPDKS/sunucu-hata.log || true
           pkill -f "Ozkaya PDKS.app/Contents/MacOS" || true

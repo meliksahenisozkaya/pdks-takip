@@ -9,7 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var window: NSWindow!
     var web: WKWebView!
     var server: Process?
-    var serverIn: Pipe?
     var port = 0
     var key = ""
     var dataDir = ""
@@ -103,15 +102,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.currentDirectoryURL = URL(fileURLWithPath: res + "/sunucu-\(arch)")
-        let out = Pipe(), inp = Pipe()
-        p.standardOutput = out; p.standardInput = inp
+        p.arguments = ["--parent", String(ProcessInfo.processInfo.processIdentifier)]
+        let out = Pipe()
+        p.standardOutput = out; p.standardInput = FileHandle.nullDevice
         // Sunucunun hata çıktısı: ~/Library/Application Support/OzkayaPDKS/sunucu-hata.log
         let logDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OzkayaPDKS")
         try? FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
         let errURL = logDir.appendingPathComponent("sunucu-hata.log")
         if !FileManager.default.fileExists(atPath: errURL.path) { FileManager.default.createFile(atPath: errURL.path, contents: nil) }
         if let eh = try? FileHandle(forWritingTo: errURL) { eh.seekToEndOfFile(); p.standardError = eh } else { p.standardError = FileHandle.nullDevice }
-        serverIn = inp
         var buf = ""
         out.fileHandleForReading.readabilityHandler = { [weak self] h in
             let d = h.availableData
@@ -152,7 +151,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func stopServer() {
         quitting = true
-        try? serverIn?.fileHandleForWriting.close()
         if let s = server, s.isRunning { s.terminate() }
     }
 

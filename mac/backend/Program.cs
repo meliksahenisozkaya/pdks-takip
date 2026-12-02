@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
@@ -38,8 +39,18 @@ namespace OzkayaPDKS
             Console.WriteLine("KEY=" + Server.HostKey);
             Console.WriteLine("DATA=" + Store.Dir);
             Console.Out.Flush();
-            // Ana program kapanınca stdin kapanır
-            try { while (Console.In.ReadLine() != null) { } } catch (Exception ex) { Log("stdin " + ex.Message); }
+            // Pencere programı (Swift) kapanınca bu süreç de kapanır: onun süreç numarasını izleriz.
+            // (Giriş kanalının kapanmasını beklemek Mac'te güvenilir değil; erken kapanıp sunucuyu düşürüyordu.)
+            int parent = 0;
+            for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--parent") int.TryParse(args[i + 1], out parent);
+            if (parent <= 0) { Log("ust surec verilmedi, suresiz calisiyor"); Thread.Sleep(Timeout.Infinite); }
+            while (true)
+            {
+                Thread.Sleep(2000);
+                bool alive;
+                try { using (var pr = Process.GetProcessById(parent)) alive = !pr.HasExited; } catch { alive = false; }
+                if (!alive) break;
+            }
             Log("kapandi (pencere programi kapandi)");
             return 0;
         }
