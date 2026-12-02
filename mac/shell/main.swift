@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var dataDir = ""
     var printer: WKWebView?
     var printDelegate: PrintLoader?
+    var quitting = false
+    var restarts = 0
 
     static let bg = NSColor(srgbRed: 10/255, green: 8/255, blue: 7/255, alpha: 1)
 
@@ -102,7 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         p.executableURL = URL(fileURLWithPath: exe)
         p.currentDirectoryURL = URL(fileURLWithPath: res + "/sunucu-\(arch)")
         let out = Pipe(), inp = Pipe()
-        p.standardOutput = out; p.standardInput = inp; p.standardError = FileHandle.nullDevice
+        p.standardOutput = out; p.standardInput = inp
+        // Sunucunun hata çıktısı: ~/Library/Application Support/OzkayaPDKS/sunucu-hata.log
+        let logDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OzkayaPDKS")
+        try? FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
+        let errURL = logDir.appendingPathComponent("sunucu-hata.log")
+        if !FileManager.default.fileExists(atPath: errURL.path) { FileManager.default.createFile(atPath: errURL.path, contents: nil) }
+        if let eh = try? FileHandle(forWritingTo: errURL) { eh.seekToEndOfFile(); p.standardError = eh } else { p.standardError = FileHandle.nullDevice }
         serverIn = inp
         var buf = ""
         out.fileHandleForReading.readabilityHandler = { [weak self] h in
@@ -115,7 +123,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
         }
         p.terminationHandler = { [weak self] pr in
-            DispatchQueue.main.async { if self?.port == 0 { self?.fail("Veri sunucusu başlatılamadı (kod \(pr.terminationStatus)).") } }
+            DispatchQueue.main.async {
+                guard let self = self, !self.quitting else { return }
+                if self.port == 0 && self.restarts >= 3 { self.fail("Veri sunucusu başlatılamadı (kod \(pr.terminationStatus)).") ; return }
+                // Beklenmedik kapanış: sunucuyu yeniden başlat, sayfa yeni adresle yeniden yüklenir
+                self.restarts += 1
+                self.port = 0
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.startServer() }
+            }
         }
         do { try p.run(); server = p } catch { fail("Veri sunucusu başlatılamadı: \(error.localizedDescription)") }
     }
@@ -130,17 +145,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func fail(_ msg: String) {
+        quitting = true
         let a = NSAlert(); a.messageText = "Özkaya Personel Takip"; a.informativeText = msg; a.alertStyle = .critical
         a.runModal(); NSApp.terminate(nil)
     }
 
     func stopServer() {
+        quitting = true
         try? serverIn?.fileHandleForWriting.close()
         if let s = server, s.isRunning { s.terminate() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { stopServer() }
+    func applicationWillTerminate(_ n: Notification) { quitting = true; stopServer() }
 
     // MARK: arayüzden gelen istekler
     func reply(_ obj: [String: Any]) {

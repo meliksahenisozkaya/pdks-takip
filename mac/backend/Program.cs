@@ -17,6 +17,9 @@ namespace OzkayaPDKS
             try
             {
                 Directory.CreateDirectory(DataDir);
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("COKTU " + e.ExceptionObject);
+                Server.Log = Log;
+                Log("basladi " + Sync.Version + " " + System.Runtime.InteropServices.RuntimeInformation.OSDescription + " " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture);
                 Store.Load(Path.Combine(DataDir, "veri"));
                 Server.HostKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
                 Server.HostRoute = Host;
@@ -26,6 +29,7 @@ namespace OzkayaPDKS
             }
             catch (Exception ex)
             {
+                Log("BASLATILAMADI " + ex);
                 Console.WriteLine("HATA=" + ex.Message.Replace("\n", " "));
                 Console.Out.Flush();
                 return 1;
@@ -35,8 +39,24 @@ namespace OzkayaPDKS
             Console.WriteLine("DATA=" + Store.Dir);
             Console.Out.Flush();
             // Ana program kapanınca stdin kapanır
-            try { while (Console.In.ReadLine() != null) { } } catch { }
+            try { while (Console.In.ReadLine() != null) { } } catch (Exception ex) { Log("stdin " + ex.Message); }
+            Log("kapandi (pencere programi kapandi)");
             return 0;
+        }
+
+        static readonly object LogGate = new object();
+        public static void Log(string m)
+        {
+            try
+            {
+                lock (LogGate)
+                {
+                    string f = Path.Combine(DataDir, "sunucu.log");
+                    if (File.Exists(f) && new FileInfo(f).Length > 2_000_000) File.Delete(f);
+                    File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + m + Environment.NewLine);
+                }
+            }
+            catch { }
         }
 
         static JObject Host(JObject m)

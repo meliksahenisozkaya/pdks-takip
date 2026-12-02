@@ -723,14 +723,29 @@ $('#loginForm').onsubmit = async e => {
 };
 
 /* ========= Başlat ========= */
+const DESKTOP = !!(window.chrome && window.chrome.webview);
 async function start(tab) {
-  try {
-    const t = todayStr();
-    await load(addDays(t.slice(0, 8) + '01', -1), addDays(t, 1));
-  } catch (e) { if (e.message !== 'Oturum gerekli') { $('#loginErr').textContent = e.message; showLogin(false); } return; }
+  const t = todayStr();
+  let err = null;
+  for (let i = 0; i < (DESKTOP ? 6 : 1); i++) {
+    try { await load(addDays(t.slice(0, 8) + '01', -1), addDays(t, 1)); err = null; break; }
+    catch (e) { err = e; if (e.message === 'Oturum gerekli') return; await new Promise(r => setTimeout(r, 800 + i * 700)); }
+  }
+  if (err) {
+    if (DESKTOP) { showStartError(err.message); return; }
+    $('#loginErr').textContent = err.message; showLogin(false); return;
+  }
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   const h = (location.hash || '').slice(1);
   go(tab || (['today', 'logs', 'report', 'people', 'settings'].includes(h) ? h : 'today'));
+}
+// Masaüstü programında şifre yok: yükleme olmazsa şifre yerine hata ve yeniden deneme gösterilir
+function showStartError(msg) {
+  $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
+  $('#loginForm').classList.add('hidden');
+  $('#loginHint').textContent = 'Veriler yüklenemedi. Program kendi veri sunucusuna ulaşamadı.';
+  $('#loginErr').innerHTML = esc(msg) + '<br><button class="btn primary wide" id="startRetry" style="margin-top:14px">Tekrar dene</button>';
+  $('#startRetry').onclick = () => { $('#loginErr').textContent = 'Yükleniyor…'; start(); };
 }
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== S.tab && $('#tab-' + h)) go(h); });
 // Bugün ekranını dakikada bir tazele

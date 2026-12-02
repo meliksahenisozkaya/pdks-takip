@@ -36,7 +36,7 @@ namespace OzkayaPDKS
             {
                 while (true)
                 {
-                    try { var c = listener.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(_ => Handle(c)); }
+                    try { var c = listener.AcceptTcpClient(); new Thread(() => Handle(c)) { IsBackground = true }.Start(); }
                     catch { Thread.Sleep(200); }
                 }
             }) { IsBackground = true };
@@ -57,55 +57,82 @@ namespace OzkayaPDKS
             return Encoding.UTF8.GetString(b.ToArray());
         }
 
+        public static Action<string> Log;
+        static void L(string m) { try { Log?.Invoke(m); } catch { } }
+
+        // Bağlantıyı açık tutarak (keep-alive) birden çok isteği sırayla yanıtlar. Her yanıttan sonra bağlantıyı
+        // hemen kapatmak, Mac'in ağ katmanında "Load failed" hatasına yol açabiliyordu.
         static void Handle(TcpClient c)
         {
             try
             {
                 using (c)
-                using (var s = c.GetStream())
                 {
-                    c.ReceiveTimeout = 30000;
-                    var first = ReadLine(s);
-                    if (string.IsNullOrEmpty(first)) return;
-                    var parts = first.Split(' ');
-                    if (parts.Length < 2) return;
-                    string method = parts[0], url = parts[1];
-                    int qi = url.IndexOf('?');
-                    string path = Uri.UnescapeDataString(qi >= 0 ? url.Substring(0, qi) : url);
-                    var query = new Dictionary<string, string>();
-                    if (qi >= 0)
-                        foreach (var kv in url.Substring(qi + 1).Split('&'))
+                    c.NoDelay = true;
+                    c.ReceiveTimeout = 20000; c.SendTimeout = 30000;
+                    var ns = c.GetStream();
+                    var rs = new BufferedStream(ns, 16384);
+                    while (true)
+                    {
+                        string first;
+                        try { first = ReadLine(rs); } catch (IOException) { break; }
+                        if (first == null) break;
+                        if (first.Length == 0) continue;
+                        var parts = first.Split(' ');
+                        if (parts.Length < 2) break;
+                        string method = parts[0], url = parts[1];
+                        int qi = url.IndexOf('?');
+                        string path = Uri.UnescapeDataString(qi >= 0 ? url.Substring(0, qi) : url);
+                        var query = new Dictionary<string, string>();
+                        if (qi >= 0)
+                            foreach (var kv in url.Substring(qi + 1).Split('&'))
+                            {
+                                int i = kv.IndexOf('=');
+                                if (i > 0) query[Uri.UnescapeDataString(kv.Substring(0, i))] = Uri.UnescapeDataString(kv.Substring(i + 1).Replace('+', ' '));
+                            }
+                        int len = 0; string line, hostKey = null; bool close = parts.Length > 2 && parts[2] == "HTTP/1.0";
+                        while (!string.IsNullOrEmpty(line = ReadLine(rs)))
                         {
-                            int i = kv.IndexOf('=');
-                            if (i > 0) query[Uri.UnescapeDataString(kv.Substring(0, i))] = Uri.UnescapeDataString(kv.Substring(i + 1).Replace('+', ' '));
+                            int i = line.IndexOf(':');
+                            if (i <= 0) continue;
+                            string hn = line.Substring(0, i).Trim(), hv = line.Substring(i + 1).Trim();
+                            if (hn.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(hv, out len);
+                            else if (hn.Equals("X-Host-Key", StringComparison.OrdinalIgnoreCase)) hostKey = hv;
+                            else if (hn.Equals("Connection", StringComparison.OrdinalIgnoreCase)) close = hv.Equals("close", StringComparison.OrdinalIgnoreCase);
                         }
-                    int len = 0; string line, hostKey = null;
-                    while (!string.IsNullOrEmpty(line = ReadLine(s)))
-                    {
-                        int i = line.IndexOf(':');
-                        if (i <= 0) continue;
-                        string hn = line.Substring(0, i).Trim();
-                        if (hn.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(line.Substring(i + 1).Trim(), out len);
-                        else if (hn.Equals("X-Host-Key", StringComparison.OrdinalIgnoreCase)) hostKey = line.Substring(i + 1).Trim();
-                    }
-                    if (path == "/api/host") query["__hostkey"] = hostKey ?? "";
-                    string body = "";
-                    if (len > 0)
-                    {
-                        var buf = new byte[len]; int got = 0;
-                        while (got < len) { int k = s.Read(buf, got, len - got); if (k <= 0) break; got += k; }
-                        body = Encoding.UTF8.GetString(buf, 0, got);
-                    }
+                        query.Remove("__hostkey");
+                        if (path == "/api/host") query["__hostkey"] = hostKey ?? "";
+                        string body = "";
+                        if (len > 0)
+                        {
+                            var buf = new byte[len]; int got = 0;
+                            while (got < len) { int k = rs.Read(buf, got, len - got); if (k <= 0) break; got += k; }
+                            body = Encoding.UTF8.GetString(buf, 0, got);
+                        }
 
-                    int status = 200; string ctype = "application/json; charset=utf-8"; byte[] outb;
-                    try { outb = Route(method, path, query, body, ref status, ref ctype); }
-                    catch (Exception ex) { status = 500; ctype = "application/json; charset=utf-8"; outb = J(new JObject { ["error"] = ex.Message }); }
-                    var head = "HTTP/1.1 " + status + (status == 200 ? " OK" : " ERR") + "\r\nContent-Type: " + ctype + "\r\nContent-Length: " + outb.Length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
-                    var hb = Encoding.UTF8.GetBytes(head);
-                    s.Write(hb, 0, hb.Length); s.Write(outb, 0, outb.Length); s.Flush();
+                        int status = 200; string ctype = "application/json; charset=utf-8"; byte[] outb;
+                        try { outb = Route(method, path, query, body, ref status, ref ctype); }
+                        catch (Exception ex) { L("HATA " + path + ": " + ex); status = 500; ctype = "application/json; charset=utf-8"; outb = J(new JObject { ["error"] = ex.Message }); }
+                        var head = "HTTP/1.1 " + status + (status == 200 ? " OK" : " ERR") + "\r\nContent-Type: " + ctype + "\r\nContent-Length: " + outb.Length +
+                            "\r\nCache-Control: no-store\r\nConnection: " + (close ? "close" : "keep-alive\r\nKeep-Alive: timeout=15") + "\r\n\r\n";
+                        var hb = Encoding.UTF8.GetBytes(head);
+                        var all = new byte[hb.Length + outb.Length];
+                        Buffer.BlockCopy(hb, 0, all, 0, hb.Length); Buffer.BlockCopy(outb, 0, all, hb.Length, outb.Length);
+                        ns.Write(all, 0, all.Length); ns.Flush();
+                        if (close) break;
+                    }
+                    // Nazik kapanış: önce gönderme yönünü kapat, karşı tarafın kapatmasını kısa süre bekle
+                    try
+                    {
+                        c.Client.Shutdown(SocketShutdown.Send);
+                        c.ReceiveTimeout = 1000;
+                        var junk = new byte[1024];
+                        while (ns.Read(junk, 0, junk.Length) > 0) { }
+                    }
+                    catch { }
                 }
             }
-            catch { }
+            catch (Exception ex) { L("BAGLANTI " + ex.Message); }
         }
 
         static byte[] J(JToken t) { return Encoding.UTF8.GetBytes(t.ToString(Formatting.None)); }

@@ -88,6 +88,23 @@ jobs:
           curl -sf "http://127.0.0.1:$PORT/bg.svg" | head -c 80; echo
           wait
 
+      - name: Uygulamayi gercekten ac ve ekran goruntusu al
+        continue-on-error: true
+        run: |
+          open "build/Ozkaya PDKS.app"
+          sleep 20
+          screencapture -x build/ekran.png || true
+          echo "--- sunucu.log"; cat ~/Library/Application\ Support/OzkayaPDKS/sunucu.log || true
+          echo "--- sunucu-hata.log"; cat ~/Library/Application\ Support/OzkayaPDKS/sunucu-hata.log || true
+          pkill -f "Ozkaya PDKS.app/Contents/MacOS" || true
+          sleep 2
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-ekran
+          path: build/ekran.png
+
       - name: Dosyalar (zip + dmg)
         run: |
           cd build
