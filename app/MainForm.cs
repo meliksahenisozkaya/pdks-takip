@@ -86,30 +86,16 @@ namespace OzkayaPDKS
             if (type == "backup")
             {
                 bool yearly = (string)m["kind"] == "year";
-                int year = Store.Period;
                 using (var d = new SaveFileDialog
                 {
-                    Title = yearly ? year + " dönemi yıllık yedeğini kaydet (USB bellek veya başka bir disk önerilir)" : "Yedeği kaydet (USB bellek veya başka bir disk önerilir)",
+                    Title = HostOps.BackupTitle(yearly),
                     Filter = "Özkaya PDKS yedeği (*.zip)|*.zip",
-                    FileName = yearly ? "Ozkaya-PDKS-" + year + "-Donem-Yedegi.zip" : "Ozkaya-PDKS-Yedek-" + DateTime.Now.ToString("yyyy-MM-dd") + ".zip",
+                    FileName = HostOps.BackupFileName(yearly),
                     OverwritePrompt = true,
                 })
                 {
                     if (d.ShowDialog(this) != DialogResult.OK) { Reply(new JObject { ["type"] = "backup", ["ok"] = false, ["cancel"] = true }); return; }
-                    try
-                    {
-                        Store.WriteBackup(d.FileName, yearly ? year : 0);
-                        if (yearly) Store.CloseYear();
-                        lock (Store.Lock)
-                        {
-                            Store.State["lastBackupMonth"] = Store.CurrentMonth();
-                            Store.State["lastBackupAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-                            Store.State["lastBackupPath"] = d.FileName;
-                            Store.SaveState();
-                        }
-                        Reply(new JObject { ["type"] = "backup", ["ok"] = true, ["path"] = d.FileName, ["closed"] = yearly ? year : 0 });
-                    }
-                    catch (Exception ex) { Reply(new JObject { ["type"] = "backup", ["ok"] = false, ["error"] = ex.Message }); }
+                    Reply(HostOps.Backup(d.FileName, yearly));
                 }
             }
             else if (type == "restore")
@@ -117,8 +103,7 @@ namespace OzkayaPDKS
                 using (var d = new OpenFileDialog { Title = "Geri yüklenecek yedeği seçin", Filter = "Özkaya PDKS yedeği (*.zip)|*.zip" })
                 {
                     if (d.ShowDialog(this) != DialogResult.OK) { Reply(new JObject { ["type"] = "restore", ["ok"] = false, ["cancel"] = true }); return; }
-                    try { Store.RestoreBackup(d.FileName); Reply(new JObject { ["type"] = "restore", ["ok"] = true }); }
-                    catch (Exception ex) { Reply(new JObject { ["type"] = "restore", ["ok"] = false, ["error"] = ex.Message }); }
+                    Reply(HostOps.Restore(d.FileName));
                 }
             }
             else if (type == "update")

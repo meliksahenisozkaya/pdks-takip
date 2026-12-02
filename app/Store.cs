@@ -125,7 +125,7 @@ namespace OzkayaPDKS
                     if (!years.TryGetValue(y, out JObject o)) years[y] = o = new JObject();
                     o[kv.Key] = kv.Value;
                 }
-                foreach (var kv in years) WriteJ(P("hareketler\\" + kv.Key + ".json"), kv.Value);
+                foreach (var kv in years) WriteJ(Path.Combine(P("hareketler"), kv.Key + ".json"), kv.Value);
                 // tüm kayıtları silinmiş yıl dosyası kalmasın
                 foreach (var f in Directory.GetFiles(P("hareketler"), "*.json"))
                     if (!years.ContainsKey(Path.GetFileNameWithoutExtension(f))) { try { File.Delete(f); } catch { } }
@@ -257,7 +257,7 @@ namespace OzkayaPDKS
                 {
                     var entries = z.Entries.Where(e => e.FullName == "hareketler.json" || (e.FullName.StartsWith("hareketler/") && e.FullName.EndsWith(".json"))).ToList();
                     if (entries.Count == 0) throw new Exception("Bu dosya geçerli bir Özkaya Personel Takip yedeği değil.");
-                    WriteBackup(P("otomatik-yedek\\geri-yukleme-oncesi-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"));
+                    WriteBackup(Path.Combine(P("otomatik-yedek"), "geri-yukleme-oncesi-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"));
                     foreach (var e in entries)
                     {
                         string txt; using (var r = new StreamReader(e.Open(), Encoding.UTF8)) txt = r.ReadToEnd();
@@ -282,7 +282,7 @@ namespace OzkayaPDKS
         {
             try
             {
-                string f = P("otomatik-yedek\\" + DateTime.Now.ToString("yyyy-MM-dd") + ".zip");
+                string f = Path.Combine(P("otomatik-yedek"), DateTime.Now.ToString("yyyy-MM-dd") + ".zip");
                 if (!File.Exists(f)) WriteBackup(f);
                 foreach (var x in Directory.GetFiles(P("otomatik-yedek"), "*.zip"))
                     if (File.GetCreationTime(x) < DateTime.Now.AddDays(-45)) File.Delete(x);

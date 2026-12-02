@@ -1,0 +1,61 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Threading;
+using Newtonsoft.Json.Linq;
+
+namespace OzkayaPDKS
+{
+    // Mac: arka plandaki veri sunucusu. Pencereyi Swift programı açar; bu süreç onun alt sürecidir.
+    // Pencere programı kapanınca (stdin kapanır) bu da kapanır.
+    internal static class Program
+    {
+        public static string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "OzkayaPDKS");
+
+        static int Main(string[] args)
+        {
+            try
+            {
+                Directory.CreateDirectory(DataDir);
+                Store.Load(Path.Combine(DataDir, "veri"));
+                Server.HostKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+                Server.HostRoute = Host;
+                Server.Start();
+                Sync.Start();
+                Updater.Start();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("HATA=" + ex.Message.Replace("\n", " "));
+                Console.Out.Flush();
+                return 1;
+            }
+            Console.WriteLine("PORT=" + Server.Port);
+            Console.WriteLine("KEY=" + Server.HostKey);
+            Console.WriteLine("DATA=" + Store.Dir);
+            Console.Out.Flush();
+            // Ana program kapanınca stdin kapanır
+            try { while (Console.In.ReadLine() != null) { } } catch { }
+            return 0;
+        }
+
+        static JObject Host(JObject m)
+        {
+            string op = (string)m["op"];
+            switch (op)
+            {
+                case "backupName":
+                    {
+                        bool y = (string)m["kind"] == "year";
+                        return new JObject { ["ok"] = true, ["name"] = HostOps.BackupFileName(y), ["title"] = HostOps.BackupTitle(y) };
+                    }
+                case "backup": return HostOps.Backup((string)m["path"], (string)m["kind"] == "year");
+                case "restore": return HostOps.Restore((string)m["path"]);
+                case "update":
+                    try { return new JObject { ["type"] = "update", ["ok"] = true, ["app"] = Updater.DownloadAndExtract() }; }
+                    catch (Exception ex) { return new JObject { ["type"] = "update", ["ok"] = false, ["error"] = ex.Message }; }
+                default: return new JObject { ["ok"] = false, ["error"] = "bilinmeyen işlem" };
+            }
+        }
+    }
+}

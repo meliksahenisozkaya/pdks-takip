@@ -375,6 +375,7 @@ $('#logsCsv').onclick = () => {
 };
 function csv(name, rows) {
   const s = rows.map(r => r.map(v => { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
+  if (MAC_HOST) { window.webkit.messageHandlers.host.postMessage({ type: 'saveFile', name: name + '.csv', content: '﻿' + s }); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + s], { type: 'text/csv;charset=utf-8' }));
   a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -869,6 +870,12 @@ tr.abs td{background:#fde4e4}tr.abs td.st{color:#b00;font-weight:700}tr.hol td{b
 table.sum td,table.sum th{font-size:9pt;padding:5px}
 .page.p{display:flex;flex-direction:column;height:279mm}.tw{flex:1;display:flex;min-height:0}.tw table{height:100%}@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0}.page.p{height:280mm;overflow:hidden}}`;
 // Açılır pencere yerine sayfa içinde tam ekran önizleme (tarayıcı engellemesin diye)
+const MAC_HOST = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.host);
+// Mac'te yazdırma penceresini ana program açar (WebKit iframe içinden yazdırmayı desteklemez)
+function printFrame(f, title) {
+  if (MAC_HOST) { window.webkit.messageHandlers.host.postMessage({ type: 'print', title: title || document.title, html: '<!DOCTYPE html>' + f.contentWindow.document.documentElement.outerHTML }); return; }
+  f.contentWindow.focus(); f.contentWindow.print();
+}
 function showReport(title, html) {
   let ov = document.getElementById('repOverlay');
   if (!ov) {
@@ -877,7 +884,7 @@ function showReport(title, html) {
     ov.innerHTML = '<div style="display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #243352;flex-wrap:wrap"><button class="btn primary" id="repOvPrint">📄 PDF olarak kaydet / Yazdır</button><button class="btn ghost" id="repOvClose">✕ Kapat</button><span class="muted small">Yazdır penceresinde hedef olarak "PDF olarak kaydet"i seçin.</span></div><iframe id="repOvFrame" style="flex:1;border:0;background:#e9ecf1;width:100%"></iframe>';
     document.body.appendChild(ov);
     ov.querySelector('#repOvClose').onclick = () => { ov.style.display = 'none'; document.title = (S.settings.companyName || 'Özkaya') + ' personel takip'; };
-    ov.querySelector('#repOvPrint').onclick = () => { const f = ov.querySelector('#repOvFrame'); f.contentWindow.focus(); f.contentWindow.print(); };
+    ov.querySelector('#repOvPrint').onclick = () => printFrame(ov.querySelector('#repOvFrame'));
   }
   ov.style.display = 'flex';
   const f = ov.querySelector('#repOvFrame');
@@ -886,7 +893,7 @@ function showReport(title, html) {
   document.title = title; // PDF dosya adı olarak önerilir
   const imgs = [...doc.images];
   Promise.all(imgs.map(im => im.complete ? 1 : new Promise(r => { im.onload = im.onerror = r; })))
-    .then(() => setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { } }, 300));
+    .then(() => setTimeout(() => { try { printFrame(f, title); } catch (e) { } }, 300));
 }
 $('#repPdf').onclick = async () => {
   const b = $('#repPdf'); b.disabled = true;

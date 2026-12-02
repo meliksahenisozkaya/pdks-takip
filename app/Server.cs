@@ -19,6 +19,9 @@ namespace OzkayaPDKS
         static TcpListener listener;
         static string WebDir;
         static readonly Dictionary<string, JObject> Results = new Dictionary<string, JObject>();
+        // Mac kabuğu için: pencere programı (Swift) yedek/geri yükleme/güncelleme işlerini bu uçtan ister
+        public static string HostKey;
+        public static Func<JObject, JObject> HostRoute;
 
         public static void Start()
         {
@@ -76,12 +79,16 @@ namespace OzkayaPDKS
                             int i = kv.IndexOf('=');
                             if (i > 0) query[Uri.UnescapeDataString(kv.Substring(0, i))] = Uri.UnescapeDataString(kv.Substring(i + 1).Replace('+', ' '));
                         }
-                    int len = 0; string line;
+                    int len = 0; string line, hostKey = null;
                     while (!string.IsNullOrEmpty(line = ReadLine(s)))
                     {
                         int i = line.IndexOf(':');
-                        if (i > 0 && line.Substring(0, i).Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(line.Substring(i + 1).Trim(), out len);
+                        if (i <= 0) continue;
+                        string hn = line.Substring(0, i).Trim();
+                        if (hn.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(line.Substring(i + 1).Trim(), out len);
+                        else if (hn.Equals("X-Host-Key", StringComparison.OrdinalIgnoreCase)) hostKey = line.Substring(i + 1).Trim();
                     }
+                    if (path == "/api/host") query["__hostkey"] = hostKey ?? "";
                     string body = "";
                     if (len > 0)
                     {
@@ -123,7 +130,7 @@ namespace OzkayaPDKS
             if (!path.StartsWith("/api/"))
             {
                 if (path == "/") path = "/index.html";
-                string full = Path.GetFullPath(Path.Combine(WebDir, path.TrimStart('/').Replace('/', '\\')));
+                string full = Path.GetFullPath(Path.Combine(WebDir, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
                 if (!full.StartsWith(Path.GetFullPath(WebDir), StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) full = Path.Combine(WebDir, "index.html");
                 ctype = Mime(Path.GetExtension(full));
                 return File.ReadAllBytes(full);
@@ -132,6 +139,8 @@ namespace OzkayaPDKS
             if (path == "/api/login") return J(new JObject { ["token"] = "yerel" });
             if (path == "/api/backup") return J(BackupInfo());
             if (path == "/api/update") return J(Updater.Info());
+            if (path == "/api/host" && method == "POST" && HostRoute != null && !string.IsNullOrEmpty(HostKey) && q.TryGetValue("__hostkey", out string hk) && hk == HostKey)
+                return J(HostRoute(string.IsNullOrEmpty(body) ? new JObject() : JObject.Parse(body)));
             if (path == "/api/save" && method == "POST") return J(Save(string.IsNullOrEmpty(body) ? new JObject() : JObject.Parse(body), ref status));
             status = 404;
             return J(new JObject { ["error"] = "bulunamadı" });

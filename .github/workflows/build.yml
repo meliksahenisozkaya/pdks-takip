@@ -1,48 +1,122 @@
-name: Masaustu programini derle
+name: Masaustu programini derle (Windows + Mac)
 
 on:
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/build.yml']
+    paths: ['app/**', 'mac/**', '.github/workflows/build.yml']
   workflow_dispatch:
 
 permissions:
   contents: write
 
+env:
+  VER: 1.0.${{ github.run_number }}
+
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Surum numarasi
-        id: v
-        shell: pwsh
-        run: echo "ver=1.0.${{ github.run_number }}" >> $env:GITHUB_OUTPUT
-
       - name: Derle
         shell: pwsh
-        run: dotnet build app/OzkayaPDKS.csproj -c Release -p:Version=${{ steps.v.outputs.ver }}
+        run: dotnet build app/OzkayaPDKS.csproj -c Release -p:Version=${{ env.VER }}
 
       - name: Inno Setup
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          $env:APP_VERSION = "${{ steps.v.outputs.ver }}"
+          $env:APP_VERSION = "${{ env.VER }}"
           & $iscc app\setup.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Dosyalari yukle
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: Ozkaya-PDKS-Kurulum
+          name: windows
           path: dist/Ozkaya-PDKS-Kurulum.exe
 
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Veri sunucusu (Apple Silicon + Intel)
+        run: |
+          for r in arm64 x64; do
+            dotnet publish mac/backend/OzkayaPDKS.Mac.csproj -c Release -r osx-$r -p:Version=$VER -o "build/sunucu-$r"
+          done
+          ls -la build/sunucu-arm64
+
+      - name: Pencere programi (Swift, evrensel)
+        run: |
+          mkdir -p build/swift
+          swiftc -O -target arm64-apple-macos11 mac/shell/main.swift -o build/swift/arm64
+          swiftc -O -target x86_64-apple-macos11 mac/shell/main.swift -o build/swift/x86_64
+          lipo -create build/swift/arm64 build/swift/x86_64 -output "build/swift/Ozkaya PDKS"
+
+      - name: Uygulama paketi
+        run: |
+          APP="build/Ozkaya PDKS.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp "build/swift/Ozkaya PDKS" "$APP/Contents/MacOS/"
+          cp -R build/sunucu-arm64 build/sunucu-x64 "$APP/Contents/Resources/"
+          sed "s/__VERSION__/$VER/g" mac/shell/Info.plist > "$APP/Contents/Info.plist"
+          mkdir -p build/AppIcon.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s mac/shell/icon-1024.png --out build/AppIcon.iconset/icon_${s}x${s}.png >/dev/null
+            d=$((s*2)); sips -z $d $d mac/shell/icon-1024.png --out build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+          for r in arm64 x64; do codesign --force -s - "$APP/Contents/Resources/sunucu-$r/ozkaya-pdks-sunucu"; done
+          codesign --force -s - "$APP"
+          codesign --verify --verbose "$APP"
+
+      - name: Kisa calistirma denemesi (sunucu)
+        run: |
+          D="build/Ozkaya PDKS.app/Contents/Resources/sunucu-arm64"
+          (sleep 8; echo) | "$D/ozkaya-pdks-sunucu" > build/deneme.txt &
+          sleep 5
+          cat build/deneme.txt
+          PORT=$(grep PORT= build/deneme.txt | cut -d= -f2)
+          curl -sf "http://127.0.0.1:$PORT/" | head -c 200; echo
+          curl -sf "http://127.0.0.1:$PORT/api/backup"; echo
+          curl -sf "http://127.0.0.1:$PORT/bg.svg" | head -c 80; echo
+          wait
+
+      - name: Dosyalar (zip + dmg)
+        run: |
+          cd build
+          ditto -c -k --keepParent "Ozkaya PDKS.app" Ozkaya-PDKS-Mac.zip
+          mkdir dmg && cp -R "Ozkaya PDKS.app" dmg/ && ln -s /Applications dmg/Uygulamalar
+          hdiutil create -volname "Ozkaya PDKS" -srcfolder dmg -ov -format UDZO Ozkaya-PDKS-Mac.dmg
+          ls -la *.zip *.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            build/Ozkaya-PDKS-Mac.zip
+            build/Ozkaya-PDKS-Mac.dmg
+
+  yayinla:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
       - name: Surum yayinla
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v${{ steps.v.outputs.ver }}"
-          gh release create $tag dist/Ozkaya-PDKS-Kurulum.exe --title "Özkaya Personel Takip $tag" --notes "Kurulum dosyası: Ozkaya-PDKS-Kurulum.exe"
+          ls -la out
+          gh release create "v$VER" out/Ozkaya-PDKS-Kurulum.exe out/Ozkaya-PDKS-Mac.dmg out/Ozkaya-PDKS-Mac.zip \
+            --repo "${{ github.repository }}" --title "Özkaya Personel Takip v$VER" \
+            --notes "Windows: Ozkaya-PDKS-Kurulum.exe — Mac: Ozkaya-PDKS-Mac.dmg (Ozkaya-PDKS-Mac.zip programın kendi güncellemesi içindir)"
