@@ -21,9 +21,9 @@ namespace OzkayaPDKS
             try { Icon = new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico")); } catch { }
             Width = 1320; Height = 860; MinimumSize = new Size(900, 600);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(20, 21, 23);
+            BackColor = Color.FromArgb(10, 8, 7);
             web.Dock = DockStyle.Fill;
-            web.DefaultBackgroundColor = Color.FromArgb(20, 21, 23);
+            web.DefaultBackgroundColor = Color.FromArgb(10, 8, 7);
             Controls.Add(web);
 
             // İkinci kez açılmaya çalışılırsa bu pencere öne gelir
@@ -31,7 +31,7 @@ namespace OzkayaPDKS
             t.Start();
 
             Load += async (s, e) => await InitWeb();
-            HandleCreated += (s, e) => SetCaption(Color.FromArgb(15, 16, 17));
+            HandleCreated += (s, e) => SetCaption(Color.FromArgb(10, 8, 7));
         }
 
         // Pencerenin üst çubuğunu temaya uygun koyu renge boyar (Windows 11; Windows 10'da koyu mod)
