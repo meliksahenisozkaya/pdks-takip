@@ -190,8 +190,8 @@ function bridgeState() {
   return { cls: 'ok', text: 'Cihaz bağlı, son çekim ' + b.lastSync.slice(11, 16), online: true };
 }
 function renderHeader() {
-  const name = S.settings.companyName || 'Personel takip';
-  $('#brandName').textContent = S.settings.companyName ? S.settings.companyName + ' personel takip' : 'Personel takip';
+  const name = S.settings.companyName || 'Personel Takibi';
+  $('#brandName').textContent = S.settings.companyName ? S.settings.companyName + ' · Personel Takibi' : 'Personel Takibi';
   document.title = S.settings.companyName ? S.settings.companyName + ' personel takip' : 'Özkaya personel takip';
   const st = bridgeState();
   $('#bridgePill').className = 'bridge ' + st.cls;
