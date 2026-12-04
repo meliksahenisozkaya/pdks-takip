@@ -43,6 +43,8 @@ Type: files; Name: "{autodesktop}\Özkaya Personel Takip.lnk"
 Type: files; Name: "{autoprograms}\Özkaya Personel Takip.lnk"
 
 [Run]
+; Windows simge önbelleğini yenile (masaüstü kısayolunda eski simge kalmasın)
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist
 Filename: "{app}\OzkayaPDKS.exe"; Description: "Programı şimdi aç"; Flags: nowait postinstall skipifsilent
 ; Güncelleme sessiz kurulursa program kendiliğinden yeniden açılır
 Filename: "{app}\OzkayaPDKS.exe"; Flags: nowait; Check: WizardSilent
