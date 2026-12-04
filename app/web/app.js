@@ -1039,7 +1039,7 @@ setTimeout(checkUpdate, 4000);
 setInterval(checkUpdate, 30 * 60 * 1000);
 
 /* ========= Görünüm (tek tema) ========= */
-if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'theme', caption: '#0a0807', dark: true });
+if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'theme', caption: '#ffffff', dark: false });
 
 /* ========= Dönemler (yıllar) ========= */
 function isClosedYear(y) { return (S.closedPeriods || []).map(Number).includes(Number(y)); }

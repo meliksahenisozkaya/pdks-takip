@@ -21,9 +21,9 @@ namespace OzkayaPDKS
             try { Icon = new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico")); } catch { }
             Width = 1320; Height = 860; MinimumSize = new Size(900, 600);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(10, 8, 7);
+            BackColor = Color.FromArgb(255, 255, 255);
             web.Dock = DockStyle.Fill;
-            web.DefaultBackgroundColor = Color.FromArgb(10, 8, 7);
+            web.DefaultBackgroundColor = Color.FromArgb(255, 255, 255);
             Controls.Add(web);
 
             // İkinci kez açılmaya çalışılırsa bu pencere öne gelir
@@ -31,17 +31,18 @@ namespace OzkayaPDKS
             t.Start();
 
             Load += async (s, e) => await InitWeb();
-            HandleCreated += (s, e) => SetCaption(Color.FromArgb(10, 8, 7));
+            HandleCreated += (s, e) => SetCaption(Color.FromArgb(255, 255, 255));
         }
 
-        // Pencerenin üst çubuğunu temaya uygun koyu renge boyar (Windows 11; Windows 10'da koyu mod)
+        // Pencerenin üst çubuğunu temaya uygun rengine boyar (Windows 11; Windows 10'da koyu mod)
         void SetCaption(Color c)
         {
             try
             {
-                int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4);
+                bool dark = c.GetBrightness() < 0.5f;
+                int on = dark ? 1 : 0; DwmSetWindowAttribute(Handle, 20, ref on, 4);
                 int col = c.R | (c.G << 8) | (c.B << 16); DwmSetWindowAttribute(Handle, 35, ref col, 4);
-                int txt = 0xF0F0F0; DwmSetWindowAttribute(Handle, 36, ref txt, 4);
+                int txt = dark ? 0xF0F0F0 : 0x1A1F2B; DwmSetWindowAttribute(Handle, 36, ref txt, 4);
             }
             catch { }
         }

@@ -15,21 +15,21 @@
       <stop offset="1" stop-color="#ff5a12" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect width="1600" height="1000" fill="#0a0807"/>
+  <rect width="1600" height="1000" fill="#fbf7f3"/>
 
   <!-- sağ alttan yükselen geniş ışık dalgası -->
-  <path d="M1600 300 C1420 360 1300 520 1220 660 C1140 800 1010 920 820 1000 L1600 1000 Z" fill="#e8520c" opacity=".30" filter="url(#haze)"/>
-  <path d="M1600 300 C1420 360 1300 520 1220 660 C1140 800 1010 920 820 1000" fill="none" stroke="url(#fade)" stroke-width="22" opacity=".55" filter="url(#glow)"/>
-  <path d="M1600 300 C1420 360 1300 520 1220 660 C1140 800 1010 920 820 1000" fill="none" stroke="#ffc685" stroke-width="2" opacity=".75" filter="url(#soft)"/>
+  <path d="M1600 300 C1420 360 1300 520 1220 660 C1140 800 1010 920 820 1000 L1600 1000 Z" fill="#ff8a3d" opacity=".22" filter="url(#haze)"/>
+  <path d="M1600 300 C1420 360 1300 520 1220 660 C1140 800 1010 920 820 1000" fill="none" stroke="url(#fade)" stroke-width="22" opacity=".30" filter="url(#glow)"/>
+  <path d="M1600 300 C1420 360 1300 520 1220 660 C1140 800 1010 920 820 1000" fill="none" stroke="#ff9a50" stroke-width="2" opacity=".55" filter="url(#soft)"/>
 
   <!-- içe kıvrılan ikinci şerit -->
-  <path d="M1600 560 C1500 600 1440 690 1460 780 C1480 870 1420 950 1330 1000" fill="none" stroke="url(#fade)" stroke-width="14" opacity=".4" filter="url(#glow)"/>
-  <path d="M1600 560 C1500 600 1440 690 1460 780 C1480 870 1420 950 1330 1000" fill="none" stroke="#ffb066" stroke-width="1.4" opacity=".55" filter="url(#soft)"/>
+  <path d="M1600 560 C1500 600 1440 690 1460 780 C1480 870 1420 950 1330 1000" fill="none" stroke="url(#fade)" stroke-width="14" opacity=".22" filter="url(#glow)"/>
+  <path d="M1600 560 C1500 600 1440 690 1460 780 C1480 870 1420 950 1330 1000" fill="none" stroke="#ff9a50" stroke-width="1.4" opacity=".45" filter="url(#soft)"/>
 
   <!-- üstte yay çizen ince ışık -->
-  <path d="M560 -40 C760 90 1010 120 1240 40 C1330 8 1400 -20 1460 -60" fill="none" stroke="url(#fade2)" stroke-width="16" opacity=".32" filter="url(#glow)"/>
-  <path d="M560 -40 C760 90 1010 120 1240 40 C1330 8 1400 -20 1460 -60" fill="none" stroke="#ffb874" stroke-width="1.4" opacity=".5" filter="url(#soft)"/>
+  <path d="M560 -40 C760 90 1010 120 1240 40 C1330 8 1400 -20 1460 -60" fill="none" stroke="url(#fade2)" stroke-width="16" opacity=".18" filter="url(#glow)"/>
+  <path d="M560 -40 C760 90 1010 120 1240 40 C1330 8 1400 -20 1460 -60" fill="none" stroke="#ff9a50" stroke-width="1.4" opacity=".4" filter="url(#soft)"/>
 
   <!-- sol üstte yumuşak kor -->
-  <ellipse cx="260" cy="-40" rx="420" ry="220" fill="#ff5a12" opacity=".16" filter="url(#haze)"/>
+  <ellipse cx="260" cy="-40" rx="420" ry="220" fill="#ffb27a" opacity=".22" filter="url(#haze)"/>
 </svg>

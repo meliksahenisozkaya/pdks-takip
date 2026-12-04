@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var quitting = false
     var restarts = 0
 
-    static let bg = NSColor(srgbRed: 10/255, green: 8/255, blue: 7/255, alpha: 1)
+    static let bg = NSColor(srgbRed: 251/255, green: 247/255, blue: 243/255, alpha: 1)
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                           backing: .buffered, defer: false)
         window.title = "Personel Takibi"
         window.titlebarAppearsTransparent = true
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = AppDelegate.bg
         window.minSize = NSSize(width: 900, height: 600)
         window.delegate = self
@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        web.loadHTMLString("<html style='background:#0a0807;color:#8c847d;font:14px -apple-system;display:grid;place-items:center;height:100%'><body>Açılıyor…</body></html>", baseURL: nil)
+        web.loadHTMLString("<html style='background:#fbf7f3;color:#8b7868;font:14px -apple-system;display:grid;place-items:center;height:100%'><body>Açılıyor…</body></html>", baseURL: nil)
         startServer()
     }
 
