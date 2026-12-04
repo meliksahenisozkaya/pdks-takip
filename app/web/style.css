@@ -388,8 +388,14 @@ details summary{color:var(--or2)}
 @media (max-width:560px){ .pc-card{border-radius:30px;min-height:360px} .pc-num b{font-size:64px} .pc-top{padding:18px 18px 0;flex-wrap:wrap} }
 @media print{ .pc-grid{display:none} }
 
-/* uygulama simgesi (marka satırında) */
-.side-brand .brand-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.side-brand .brand-row .brand-name{margin-top:0}
-.side-brand img.brand-ico{width:26px;height:26px;flex:0 0 auto;filter:drop-shadow(0 1px 2px rgba(120,50,10,.25))}
-@media (max-width:760px){ .side-brand .brand-row{display:none} }
+/* marka: yalnızca maskot (Özkaya logosu raporlarda kalır) */
+.side-brand{background:none!important;box-shadow:none!important;padding:4px 0 0!important;margin-bottom:22px;text-align:center}
+.side-brand img.brand-mascot{width:104px;height:104px;display:block;margin:0 auto;filter:drop-shadow(0 6px 18px rgba(255,100,20,.35))}
+.side-brand .brand-name{display:block;margin-top:8px;font-size:16px;font-weight:600;color:#fff;letter-spacing:-.2px}
+.side-brand .brand-name small{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:2px;letter-spacing:0}
+@media (max-width:760px){
+  .side-brand{display:flex;align-items:center;gap:8px;margin:0;padding:0!important;text-align:left}
+  .side-brand img.brand-mascot{width:40px;height:40px;margin:0}
+  .side-brand .brand-name{display:block;margin:0;font-size:14px}
+  .side-brand .brand-name small{display:none}
+}

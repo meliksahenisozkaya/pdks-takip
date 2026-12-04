@@ -191,7 +191,7 @@ function bridgeState() {
 }
 function renderHeader() {
   const name = S.settings.companyName || 'Personel Takibi';
-  $('#brandName').textContent = S.settings.companyName ? S.settings.companyName + ' · Personel Takibi' : 'Personel Takibi';
+  $('#brandName').innerHTML = 'Personel Takibi' + (S.settings.companyName ? '<small>' + esc(S.settings.companyName) + '</small>' : '');
   document.title = S.settings.companyName ? S.settings.companyName + ' personel takip' : 'Özkaya personel takip';
   const st = bridgeState();
   $('#bridgePill').className = 'bridge ' + st.cls;
