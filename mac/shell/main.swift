@@ -222,7 +222,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
         case "print":
             printHTML((m["html"] as? String) ?? "", title: (m["title"] as? String) ?? "Rapor")
-        default: break // tema vb.
+        case "theme":
+            let dark = (m["dark"] as? Bool) ?? false
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.backgroundColor = dark ? NSColor(srgbRed: 10/255, green: 8/255, blue: 7/255, alpha: 1) : AppDelegate.bg
+        default: break
         }
     }
 

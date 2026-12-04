@@ -190,6 +190,7 @@ function bridgeState() {
   return { cls: 'ok', text: 'Cihaz bağlı, son çekim ' + b.lastSync.slice(11, 16), online: true };
 }
 function renderHeader() {
+  if (S.settings && (S.settings.theme === 'koyu' || S.settings.theme === 'acik') && S.settings.theme !== (document.documentElement.dataset.theme === 'koyu' ? 'koyu' : 'acik')) applyMode(S.settings.theme);
   const name = S.settings.companyName || 'Personel Takibi';
   $('#brandName').innerHTML = 'Personel Takibi' + (S.settings.companyName ? '<small>' + esc(S.settings.companyName) + '</small>' : '');
   document.title = S.settings.companyName ? S.settings.companyName + ' personel takip' : 'Özkaya personel takip';
@@ -1038,8 +1039,24 @@ $('#updBtn').onclick = async () => {
 setTimeout(checkUpdate, 4000);
 setInterval(checkUpdate, 30 * 60 * 1000);
 
-/* ========= Görünüm (tek tema) ========= */
-if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'theme', caption: '#ffffff', dark: false });
+/* ========= Görünüm: açık / koyu ========= */
+function applyMode(m) {
+  m = m === 'koyu' ? 'koyu' : 'acik';
+  if (m === 'koyu') document.documentElement.dataset.theme = 'koyu'; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('pdks_mode', m); } catch (e) { }
+  const cap = m === 'koyu' ? '#0a0807' : '#ffffff';
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage({ type: 'theme', caption: cap, dark: m === 'koyu' });
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = m === 'koyu' ? '#0a0807' : '#fbf7f3';
+  $$('#modeSwitch [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+}
+$$('#modeSwitch [data-mode]').forEach(b => b.onclick = async () => {
+  const m = b.dataset.mode; applyMode(m);
+  if (S.settings) {
+    S.settings.theme = m;
+    try { await save({ op: 'settings', settings: { companyName: S.settings.companyName, syncMinutes: S.settings.syncMinutes, rules: S.settings.rules, device: S.settings.device, theme: m } }); } catch (e) { }
+  }
+});
+applyMode((() => { try { return localStorage.getItem('pdks_mode'); } catch (e) { return null; } })());
 
 /* ========= Dönemler (yıllar) ========= */
 function isClosedYear(y) { return (S.closedPeriods || []).map(Number).includes(Number(y)); }
