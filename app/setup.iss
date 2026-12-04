@@ -34,8 +34,8 @@ Name: "desktopicon"; Description: "Masaüstüne kısayol oluştur"; Flags: check
 Source: "bin\Release\net48\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; Excludes: "*.pdb,*.xml"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"; IconFilename: "{app}\app.ico"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\OzkayaPDKS.exe"; IconFilename: "{app}\app.ico"; Tasks: desktopicon
 
 [InstallDelete]
 ; Eski adla oluşturulmuş kısayollar kaldırılır (program adı Personel Takibi oldu)
