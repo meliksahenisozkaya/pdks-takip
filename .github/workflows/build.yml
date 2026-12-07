@@ -125,22 +125,32 @@ jobs:
             build/Ozkaya-PDKS-Mac.dmg
 
   yayinla:
-    needs: [windows, mac]
-    # Mac derlemesi gecikir veya düşerse Windows sürümü yine yayımlanır
-    if: always() && needs.windows.result == 'success'
+    needs: [windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: windows
           path: out
-          merge-multiple: true
 
-      - name: Surum yayinla
+      - name: Surum yayinla (Windows; Mac dosyalari hazir olunca eklenir)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -la out
-          FILES=$(ls out/Ozkaya-PDKS-Kurulum.exe out/Ozkaya-PDKS-Mac.dmg out/Ozkaya-PDKS-Mac.zip 2>/dev/null)
-          gh release create "v$VER" $FILES \
-            --repo "${{ github.repository }}" --title "Personel Takibi v$VER" \
+          gh release create "v$VER" out/Ozkaya-PDKS-Kurulum.exe \
+            --repo "${{ github.repository }}" --title "Özkaya Personel Takip v$VER" \
             --notes "Windows: Ozkaya-PDKS-Kurulum.exe — Mac: Ozkaya-PDKS-Mac.dmg (Ozkaya-PDKS-Mac.zip programın kendi güncellemesi içindir)"
+
+  mac-ekle:
+    needs: [yayinla, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: out
+
+      - name: Mac dosyalarini surume ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VER" out/Ozkaya-PDKS-Mac.dmg out/Ozkaya-PDKS-Mac.zip --repo "${{ github.repository }}" --clobber
