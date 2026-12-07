@@ -24,6 +24,7 @@
     <Compile Include="../../app/Server.cs" Link="ortak/Server.cs" />
     <Compile Include="../../app/Sync.cs" Link="ortak/Sync.cs" />
     <Compile Include="../../app/HostOps.cs" Link="ortak/HostOps.cs" />
+    <Compile Include="../../app/DeviceNet.cs" Link="ortak/DeviceNet.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 

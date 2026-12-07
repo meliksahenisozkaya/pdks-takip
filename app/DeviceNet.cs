@@ -61,9 +61,9 @@ namespace OzkayaPDKS
         {
             var b = ReadExact(4 + payload + 2);
             prefix = (ushort)(b[0] << 8 | b[1]);
-            if (prefix != 0x55AA && prefix != 0xAA55 && prefix != 0x5AA5 && prefix != 0xA55A) throw new Exception("Cihazdan beklenmeyen yanıt (önek " + prefix.ToString("X4") + ").");
+            if (prefix != 0x55AA && prefix != 0xAA55 && prefix != 0x5AA5 && prefix != 0xA55A) throw new ProtocolException("Cihazdan beklenmeyen yanıt (önek " + prefix.ToString("X4") + ").");
             ushort want = (ushort)(b[b.Length - 2] | b[b.Length - 1] << 8);
-            if (Sum(b, 0, b.Length - 2) != want) throw new Exception("Cihaz yanıtı bozuk geldi (toplam tutmadı).");
+            if (Sum(b, 0, b.Length - 2) != want) throw new ProtocolException("Cihaz yanıtı bozuk geldi (toplam tutmadı).");
             var p = new byte[payload]; Buffer.BlockCopy(b, 4, p, 0, payload); return p;
         }
         byte[] ReadFrame(int payload) { ushort x; return ReadFrame(payload, out x); }
@@ -116,16 +116,16 @@ namespace OzkayaPDKS
                 {
                     var rest = ReadExact(2 + 8 + 2);
                     var whole = new byte[14]; Buffer.BlockCopy(head, 0, whole, 0, 2); Buffer.BlockCopy(rest, 0, whole, 2, 12);
-                    if (Sum(whole, 0, 12) != (ushort)(whole[12] | whole[13] << 8)) throw new Exception("Cihaz yanıtı bozuk geldi (blok başlığı).");
+                    if (Sum(whole, 0, 12) != (ushort)(whole[12] | whole[13] << 8)) throw new ProtocolException("Cihaz yanıtı bozuk geldi (blok başlığı).");
                     continue; // blok başlığı (kayıt sayısı, başlangıç); içerik uzunluğu toplamdan biliniyor
                 }
-                if (prefix != 0x5AA5) throw new Exception("Cihazdan beklenmeyen veri (önek " + prefix.ToString("X4") + ").");
+                if (prefix != 0x5AA5) throw new ProtocolException("Cihazdan beklenmeyen veri (önek " + prefix.ToString("X4") + ").");
                 int left = total - (int)ms.Length;
                 if (blockLeft > 0 && blockLeft < left) left = blockLeft;
                 int n = Math.Min(Frame, left);
                 var body = ReadExact(2 + n + 2);
                 var f = new byte[4 + n + 2]; Buffer.BlockCopy(head, 0, f, 0, 2); Buffer.BlockCopy(body, 0, f, 2, body.Length);
-                if (Sum(f, 0, f.Length - 2) != (ushort)(f[f.Length - 2] | f[f.Length - 1] << 8)) throw new Exception("Cihaz verisi bozuk geldi (toplam tutmadı).");
+                if (Sum(f, 0, f.Length - 2) != (ushort)(f[f.Length - 2] | f[f.Length - 1] << 8)) throw new ProtocolException("Cihaz verisi bozuk geldi (toplam tutmadı).");
                 ms.Write(f, 4, n);
             }
             return ms.ToArray();
@@ -212,14 +212,16 @@ namespace OzkayaPDKS
         }
     }
 
+    public class ProtocolException : Exception { public ProtocolException(string m) : base(m) { } }
+
     public class DeviceError : Exception
     {
         public int Status; public uint Value;
         public DeviceError(int st, uint v) : base("Cihaz işlemi reddetti (durum " + st + ", kod " + v + ")") { Status = st; Value = v; }
     }
 
-    // Windows sürümündeki Device ile aynı arayüz
-    public static class Device
+    // Sürücüsüz cihaz işlemleri (Windows'ta ana yol, Mac'te tek yol)
+    public static class NetDevice
     {
         static readonly object Gate = new object();
 

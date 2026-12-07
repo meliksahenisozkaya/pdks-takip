@@ -29,15 +29,28 @@ namespace OzkayaPDKS
         [DllImport(D, EntryPoint = "_GetLastError")] public static extern int GetLastError(int m, ref int e);
     }
 
-    public class DevLog { public int U; public string T; public int V; }
-    public class DevUser { public int Id; public string Name; public bool Enabled; }
-
-    public class DeviceConfig
+    // Cihaz işlemleri: önce sürücüsüz bağlantı (NetDevice). Üretici sürücüsü (SBXPCDLL) yerel koddur ve içindeki
+    // bir hata programı yakalanamaz biçimde kapatabiliyordu; artık yalnızca protokol beklenmedik yanıt verirse yedek olarak kullanılır.
+    public static class Device
     {
-        public string Ip = "192.168.2.225"; public int Port = 5005; public int Machine = 1; public int Password = 0;
+        static T Try<T>(Func<T> net, Func<T> sdk)
+        {
+            try { return net(); }
+            catch (ProtocolException ex)
+            {
+                try { System.IO.File.AppendAllText(System.IO.Path.Combine(Store.Dir ?? ".", "cihaz.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " surucusuz baglanti: " + ex.Message + " -> eski surucu" + Environment.NewLine); } catch { }
+                return sdk();
+            }
+        }
+        public static List<DevLog> ReadLogs(DeviceConfig c) { return Try(() => NetDevice.ReadLogs(c), () => SdkDevice.ReadLogs(c)); }
+        public static List<DevUser> ReadUsers(DeviceConfig c) { return Try(() => NetDevice.ReadUsers(c), () => SdkDevice.ReadUsers(c)); }
+        public static string GetTime(DeviceConfig c) { return Try(() => NetDevice.GetTime(c), () => SdkDevice.GetTime(c)); }
+        public static string SetTime(DeviceConfig c) { return Try(() => NetDevice.SetTime(c), () => SdkDevice.SetTime(c)); }
+        public static void Clear(DeviceConfig c) { Try(() => { NetDevice.Clear(c); return 0; }, () => { SdkDevice.Clear(c); return 0; }); }
+        public static int[] SetNames(DeviceConfig c, List<KeyValuePair<int, string>> names) { return Try(() => NetDevice.SetNames(c, names), () => SdkDevice.SetNames(c, names)); }
     }
 
-    public static class Device
+    public static class SdkDevice
     {
         static readonly object Gate = new object();
         static bool inited;

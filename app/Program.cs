@@ -14,6 +14,16 @@ namespace OzkayaPDKS
         public static EventWaitHandle ShowSignal;
 
         [STAThread]
+        public static void CrashLog(string m)
+        {
+            try
+            {
+                string d = Path.Combine(DataDir, "veri"); Directory.CreateDirectory(d);
+                File.AppendAllText(Path.Combine(d, "hata.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + m + Environment.NewLine);
+            }
+            catch { }
+        }
+
         static void Main(string[] args)
         {
             mutex = new Mutex(true, "OzkayaPDKS_TekKopya", out bool created);
@@ -22,6 +32,10 @@ namespace OzkayaPDKS
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            // Beklenmeyen hatalar program klasörüne yazılır (veri\hata.log)
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashLog("COKME " + e.ExceptionObject);
+            Application.ThreadException += (s, e) => CrashLog("ARAYUZ " + e.Exception);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
 
             try
             {
