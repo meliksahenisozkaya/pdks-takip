@@ -38,6 +38,7 @@ jobs:
 
   mac:
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -125,6 +126,8 @@ jobs:
 
   yayinla:
     needs: [windows, mac]
+    # Mac derlemesi gecikir veya düşerse Windows sürümü yine yayımlanır
+    if: always() && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -137,6 +140,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la out
-          gh release create "v$VER" out/Ozkaya-PDKS-Kurulum.exe out/Ozkaya-PDKS-Mac.dmg out/Ozkaya-PDKS-Mac.zip \
+          FILES=$(ls out/Ozkaya-PDKS-Kurulum.exe out/Ozkaya-PDKS-Mac.dmg out/Ozkaya-PDKS-Mac.zip 2>/dev/null)
+          gh release create "v$VER" $FILES \
             --repo "${{ github.repository }}" --title "Personel Takibi v$VER" \
             --notes "Windows: Ozkaya-PDKS-Kurulum.exe — Mac: Ozkaya-PDKS-Mac.dmg (Ozkaya-PDKS-Mac.zip programın kendi güncellemesi içindir)"
