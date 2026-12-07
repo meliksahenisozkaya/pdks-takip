@@ -13,7 +13,6 @@ namespace OzkayaPDKS
         static Mutex mutex;
         public static EventWaitHandle ShowSignal;
 
-        [STAThread]
         public static void CrashLog(string m)
         {
             try
@@ -24,6 +23,7 @@ namespace OzkayaPDKS
             catch { }
         }
 
+        [STAThread]
         static void Main(string[] args)
         {
             mutex = new Mutex(true, "OzkayaPDKS_TekKopya", out bool created);
