@@ -839,7 +839,7 @@ function reportPage(p, mon, rep) {
       if (c.inside) parts.push('İçeride');
       st = parts.join(', ') || 'Tam';
     }
-    return `<tr class="${cls}"><td>${trDate(d).slice(0, 5)}</td><td>${DAYS[c.dow]}</td>${sl.s.map(x => `<td class="t">${x ? hm(x) : ''}</td>`).join('')}<td class="t">${sl.brk ? durHM(sl.brk) : ''}</td><td class="t b">${sl.net ? durHM(sl.net) : ''}</td><td class="st">${st}</td></tr>`;
+    return `<tr class="${cls}"><td>${trDate(d).slice(0, 5)}</td><td>${DAYS[c.dow]}</td>${sl.s.map(x => `<td class="t">${x ? hm(x) : ''}</td>`).join('')}<td class="t mola">${sl.brk ? durHM(sl.brk) : ''}</td><td class="t b net">${sl.net ? durHM(sl.net) : ''}</td><td class="st">${st}</td></tr>`;
   }).join('');
   return `<section class="page p">
   <header><div class="hl"><img class="logo" src="${location.origin}/logo.jpg" alt=""><div><h1>Aylık Personel Devam Raporu</h1><div class="mon">${MONTHS[mon.mo - 1]} ${mon.y}</div></div></div>
@@ -854,7 +854,7 @@ function reportPage(p, mon, rep) {
     <div><b>${sum.lateN}</b><span>Geç kalma${sum.late ? ' (' + dur(sum.late) + ')' : ''}</span></div>
     <div><b>${avgIn != null ? pad(Math.floor(avgIn / 60)) + ':' + pad(avgIn % 60) : '–'}</b><span>Ort. giriş saati</span></div>
   </div>
-  <div class="tw"><table class="days"><thead><tr><th>Tarih</th><th>Gün</th>${SLOTS.map(x => `<th>${x}</th>`).join('')}<th>Mola</th><th>Net<br>çalışma</th><th>Açıklama</th></tr></thead><tbody>${trs}</tbody></table></div>
+  <div class="tw"><table class="days"><thead><tr><th>Tarih</th><th>Gün</th>${SLOTS.map(x => `<th>${x}</th>`).join('')}<th class="mola">Mola</th><th class="net">Net<br>çalışma</th><th>Açıklama</th></tr></thead><tbody>${trs}</tbody></table></div>
   <div class="foot">
     <div>${sum.absent.length ? '<b>Gelmediği günler:</b> ' + sum.absent.map(d => trDate(d).slice(0, 5)).join(', ') : '<b>Gelmediği gün yok.</b>'}${sum.holidayWork ? ' &nbsp;·&nbsp; <b>Tatil günü çalışma:</b> ' + sum.holidayWork + ' gün' : ''}${sum.missing ? ' &nbsp;·&nbsp; <b>Eksik okutmalı gün:</b> ' + sum.missing : ''}</div>
     <div class="note">Okutma sırası: 1 mesai girişi · 2–3 çay molası · 4–5 öğle arası · 6–7 çay molası · son okutma mesai çıkışı. Net çalışma = çıkış − giriş − molalar. "Eksik 2/8": o gün 8 okutmadan 2'si yapılmış.</div>
@@ -874,7 +874,14 @@ function summaryPage(mon, reps) {
   ${reps.map(({ p, rep: { sum } }) => `<tr><td>${p.id}</td><td style="text-align:left"><b>${esc(p.name || '')}</b></td><td>${sum.workDays}</td><td>${sum.came}</td><td>${sum.absent.length}</td><td>%${sum.rate}</td><td>${durHM(sum.net)}</td><td>${sum.lateN}</td></tr>`).join('')}
   </tbody></table></section>`;
 }
-const REPORT_CSS = `@page{size:A4 portrait;margin:8mm 8mm 8mm 22mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:9.2pt/1.2 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
+const REPORT_CSS = `table.days th.mola,table.days td.mola{border-left:2.2px solid #0e1628}
+table.days th.mola{background:#c2570c;border-color:#c2570c #9a4508 #c2570c #0e1628}
+table.days th.net{background:#15803d;border-color:#15803d}
+table.days td.mola{background:#fff3e6;color:#9a4508;font-weight:600}
+table.days td.net{background:#e7f5ec;color:#0f5f2c;font-weight:800;font-size:1.06em;border-right:2.2px solid #0e1628}
+table.days th.net{border-right:2.2px solid #0e1628}
+table.days tr.abs td.mola,table.days tr.abs td.net{background:#fde4e4}
+`+`@page{size:A4 portrait;margin:8mm 8mm 8mm 22mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:9.2pt/1.2 "Segoe UI",Arial,sans-serif;color:#111;background:#e9ecf1}
 .bar{position:sticky;top:0;background:#0e1628;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;z-index:2}.bar button{background:#ff9a3c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}.bar span{opacity:.8}
 .page{width:194mm;min-height:279mm;margin:10px auto;background:#fff;padding:7mm 7mm 7mm 21mm;width:210mm;box-shadow:0 2px 10px rgba(0,0,0,.15);page-break-after:always;break-after:page}
 header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #ff9a3c;padding-bottom:6px;margin-bottom:8px}.co{font-weight:700;color:#555;font-size:9pt}.hl{display:flex;align-items:center;gap:4mm}.logo{height:14mm;display:block;border-right:1px solid #ddd;padding-right:4mm}h1{font-size:13.5pt!important}h1{margin:2px 0 0;font-size:15pt}.mon{font-size:11pt;color:#c25e00;font-weight:700}
